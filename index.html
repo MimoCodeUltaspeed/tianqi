@@ -361,7 +361,7 @@
               <span class="price-num" data-monthly="26.8" data-yearly="21.4">26.8</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-ghost btn-block">立即订阅</a>
+            <a href="#pricing" class="btn btn-ghost btn-block" data-tq-subscribe>立即订阅</a>
             <ul class="plan-features">
               <li class="quota">每月 60AP（60 亿 tokens）</li>
               <li>包含星火全部能力</li>
@@ -379,7 +379,7 @@
               <span class="price-num" data-monthly="86.5" data-yearly="69.2">86.5</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-ghost btn-block">立即订阅</a>
+            <a href="#pricing" class="btn btn-ghost btn-block" data-tq-subscribe>立即订阅</a>
             <ul class="plan-features">
               <li class="quota">每月 150AP（150 亿 tokens）</li>
               <li>包含流萤全部能力</li>
@@ -398,7 +398,7 @@
               <span class="price-num" data-monthly="158.6" data-yearly="126.9">158.6</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-solid btn-block">立即订阅</a>
+            <a href="#pricing" class="btn btn-solid btn-block" data-tq-subscribe>立即订阅</a>
             <ul class="plan-features">
               <li class="quota">每月 300AP（300 亿 tokens）</li>
               <li>包含曜日全部能力</li>
@@ -416,7 +416,7 @@
               <span class="price-num" data-monthly="335.8" data-yearly="268.6">335.8</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-ghost btn-block">联系咨询</a>
+            <a href="#pricing" class="btn btn-ghost btn-block" data-tq-subscribe>联系咨询</a>
             <ul class="plan-features">
               <li class="quota">每月 750AP（750 亿 tokens）</li>
               <li>包含星河全部能力</li>
@@ -434,7 +434,7 @@
               <span class="price-num" data-monthly="528.8" data-yearly="423">528.8</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-ghost btn-block">联系销售</a>
+            <a href="#pricing" class="btn btn-ghost btn-block" data-tq-subscribe>联系销售</a>
             <ul class="plan-features">
               <li class="quota">每月 1200AP（1200 亿 tokens）</li>
               <li>包含寰宇全部能力</li>
@@ -446,6 +446,23 @@
         </div>
 
         <p class="pricing-note reveal">* 1AP = 100,000,000 tokens（1 亿 tokens），套餐额度每月刷新</p>
+
+        <!-- 订阅指引 -->
+        <div class="subscribe-guide reveal" id="subscribe-guide">
+          <h3>订阅四步走</h3>
+          <div class="sg-steps">
+            <div class="sg-step"><span>1</span><p>扫码支付对应档位金额</p></div>
+            <div class="sg-step"><span>2</span><p>附付款截图联系客服<br />获取兑换码</p></div>
+            <div class="sg-step"><span>3</span><p>注册并登录<br />兑换码充值额度</p></div>
+            <div class="sg-step"><span>4</span><p>软件「API 接入」填<br />官方地址与 Key</p></div>
+          </div>
+          <div class="sg-pay">
+            <div class="qr-slot">微信收款码<small>上线后替换</small></div>
+            <div class="qr-slot">支付宝收款码<small>上线后替换</small></div>
+          </div>
+          <a href="#pricing" class="btn btn-solid btn-lg" data-tq-register>注册 / 兑换额度入口 →</a>
+          <p class="sg-note">客服联系方式上线时公布 · 星火免费档无需订阅 · 支持随时换用自己的 API Key</p>
+        </div>
       </div>
     </section>
 
@@ -466,12 +483,12 @@
 
           <div class="faq-item reveal">
             <button class="faq-q">天启怎么收费？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
-            <div class="faq-a"><p>内测期间<b>星火版（Free）完全免费</b>，可自带 API Key 直接使用；订阅上线后星火版每月含 20AP 额度。流萤、曜日、星河、寰宇、无穷五档正在预售早鸟价，每月额度从 60AP 到 1200AP（1AP = 1 亿 tokens）。</p></div>
+            <div class="faq-a"><p>内测期间<b>星火版（Free）完全免费</b>，可自带 API Key 直接使用；订阅后星火版每月含 20AP 额度。流萤至无穷五档：<b>扫码支付 → 客服发兑换码 → 官网兑换 API Key</b>，即买即用，每月额度从 60AP 到 1200AP（1AP = 1 亿 tokens）。</p></div>
           </div>
 
           <div class="faq-item reveal">
             <button class="faq-q">怎么接入大模型？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
-            <div class="faq-a"><p>首次打开会自动弹出「API 接入」窗口（之后可从左侧随时进入）。两种方式任选：<b>小米 / MiMo</b>：直接使用本机已登录的 MiMo 账号；<b>外部 OpenAI 兼容</b>：填写接口地址、模型名和 Key，DeepSeek、通义千问、智谱 GLM 等均可。</p></div>
+            <div class="faq-a"><p>首次打开会自动弹出「API 接入」窗口（之后可从左侧随时进入）。三种方式任选：<b>天启官方接口</b>：订阅后填入官方 API 地址与专属 Key，内置额度直接用；<b>小米 / MiMo</b>：直接使用本机已登录的 MiMo 账号；<b>外部 OpenAI 兼容</b>：填写接口地址、模型名和 Key，DeepSeek、通义千问、智谱 GLM 等均可。</p></div>
           </div>
 
           <div class="faq-item reveal">
@@ -533,6 +550,8 @@
           <h4>资源</h4>
           <a href="https://github.com/MimoCodeUltaspeed/tianqi/releases/latest">更新日志</a>
           <a href="https://github.com/MimoCodeUltaspeed/tianqi">GitHub 仓库</a>
+          <a href="#subscribe-guide">订阅指引</a>
+          <a href="#" data-tq-docs>API 文档</a>
           <a href="#faq">常见问题</a>
         </div>
 
@@ -551,6 +570,7 @@
     </div>
   </footer>
 
+  <script src="js/config.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

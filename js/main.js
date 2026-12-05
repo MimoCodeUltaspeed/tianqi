@@ -130,6 +130,21 @@
     });
   });
 
+  /* ================= 官方订阅门户对接 ================= */
+  const TQ_API_BASE = (window.TQ_API_BASE || '').trim().replace(/\/+$/, '');
+  if (TQ_API_BASE) {
+    document.querySelectorAll('[data-tq-subscribe], [data-tq-register]').forEach((a) => {
+      a.href = TQ_API_BASE + '/register';
+      a.target = '_blank';
+      a.rel = 'noopener';
+    });
+    document.querySelectorAll('[data-tq-docs]').forEach((a) => {
+      a.href = TQ_API_BASE;
+      a.target = '_blank';
+      a.rel = 'noopener';
+    });
+  }
+
   /* ================= 入场动画 ================= */
   const revealObserver = new IntersectionObserver(
     (entries) => {
