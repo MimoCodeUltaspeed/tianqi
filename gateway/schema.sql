@@ -1,0 +1,42 @@
+-- ============================================================
+-- 天启 API 网关 · D1 数据库结构（参考）
+-- 说明：Worker 首次收到请求时会自动建表（幂等），本文件仅作参考，
+--       无需手动执行。
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS meta (
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL
+);
+
+-- 兑换码（管理后台生成；用户扫码付款后由客服发放）
+CREATE TABLE IF NOT EXISTS codes (
+  code         TEXT PRIMARY KEY,   -- TQ-XXXXX-XXXXX-XXXXX
+  plan         TEXT NOT NULL,     -- spark/firefly/sun/galaxy/universe/infinite
+  used         INTEGER DEFAULT 0,
+  created_at   INTEGER,
+  redeemed_at  INTEGER,
+  redeemed_key TEXT
+);
+
+-- API Key（兑换而来，用户身份）
+CREATE TABLE IF NOT EXISTS keys (
+  key          TEXT PRIMARY KEY,  -- sk-tq-xxxx
+  plan         TEXT NOT NULL,
+  quota_month  INTEGER NOT NULL, -- 每周期额度（token 数，1AP = 1亿）
+  used         INTEGER DEFAULT 0,
+  period_start INTEGER NOT NULL, -- 30 天一轮自动刷新
+  created_at   INTEGER,
+  status       TEXT DEFAULT 'active',
+  note         TEXT DEFAULT ''
+);
+
+-- 上游渠道（聚合的模型服务商，管理后台配置）
+CREATE TABLE IF NOT EXISTS channels (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  name     TEXT,
+  base_url TEXT,                 -- 如 https://api.deepseek.com/v1
+  api_key  TEXT,
+  models   TEXT,                 -- JSON 数组，如 ["deepseek-chat"]
+  enabled  INTEGER DEFAULT 1
+);

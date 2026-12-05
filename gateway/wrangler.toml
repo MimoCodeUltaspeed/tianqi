@@ -1,0 +1,13 @@
+# ============================================================
+# 天启 API 网关 · Cloudflare Workers 部署配置
+# 步骤详见 DEPLOY.md
+# ============================================================
+
+name = "tianqi-gw"
+main = "worker.js"
+compatibility_date = "2024-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tianqi-gw"
+database_id = "部署时用 wrangler d1 create 命令创建后填入"

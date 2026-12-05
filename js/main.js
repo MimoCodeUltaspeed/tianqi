@@ -134,12 +134,12 @@
   const TQ_API_BASE = (window.TQ_API_BASE || '').trim().replace(/\/+$/, '');
   if (TQ_API_BASE) {
     document.querySelectorAll('[data-tq-subscribe], [data-tq-register]').forEach((a) => {
-      a.href = TQ_API_BASE + '/register';
+      a.href = TQ_API_BASE + '/subscribe';
       a.target = '_blank';
       a.rel = 'noopener';
     });
     document.querySelectorAll('[data-tq-docs]').forEach((a) => {
-      a.href = TQ_API_BASE;
+      a.href = TQ_API_BASE + '/docs';
       a.target = '_blank';
       a.rel = 'noopener';
     });

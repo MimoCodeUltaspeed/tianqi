@@ -1,0 +1,844 @@
+/**
+ * ============================================================
+ * 天启 API 网关 · 聚合类订阅平台（Cloudflare Workers + D1）
+ * ============================================================
+ * 架构：
+ *   用户：官网扫码订阅 → 客服发兑换码 → 门户兑换 → 得到 sk-tq-xxx Key
+ *   天启软件：API 接入 → 外部 OpenAI 兼容 → 填本网关地址 + Key + 模型名
+ *   网关：认 Key → 计量扣 AP 额度（30 天一轮自动刷新）→ 转发上游模型渠道
+ *
+ * 路由：
+ *   GET  /                    门户首页
+ *   GET  /subscribe           订阅页（价格 + 收款码 + 流程）
+ *   GET  /redeem              兑换页（兑换码 → API Key）
+ *   GET  /status              额度查询页
+ *   GET  /docs                API 文档页
+ *   GET  /admin               管理后台（首次访问设置管理密钥）
+ *   POST /api/redeem          兑换码 → API Key
+ *   GET  /api/status?key=     查询 Key 额度
+ *   GET  /v1/models           OpenAI 兼容 · 模型列表
+ *   POST /v1/chat/completions OpenAI 兼容 · 对话（流式 + 非流式）
+ *   /api/admin/*              管理 API（请求头 X-Admin-Key）
+ */
+
+const AP = 100000000; // 1 AP = 1 亿 tokens
+const PERIOD_MS = 30 * 24 * 60 * 60 * 1000; // 额度周期：30 天自动刷新
+
+const PLANS = {
+  spark: { id: 'spark', name: '星火', en: 'Free', ap: 20, price: '0' },
+  firefly: { id: 'firefly', name: '流萤', en: 'Firefly', ap: 60, price: '26.8' },
+  sun: { id: 'sun', name: '曜日', en: 'Sun', ap: 150, price: '86.5' },
+  galaxy: { id: 'galaxy', name: '星河', en: 'Galaxy', ap: 300, price: '158.6' },
+  universe: { id: 'universe', name: '寰宇', en: 'Universe', ap: 750, price: '335.8' },
+  infinite: { id: 'infinite', name: '无穷', en: 'Infinite', ap: 1200, price: '528.8' },
+};
+
+/* ---------- 基础工具 ---------- */
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Admin-Key',
+};
+
+function R(status, obj) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...CORS },
+  });
+}
+
+function errR(status, message, type) {
+  return R(status, { error: { message, type: type || 'gateway_error' } });
+}
+
+function pageR(html) {
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+function randomHex(n) {
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+function genApiKey() {
+  return 'sk-tq-' + randomHex(24);
+}
+
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+function genCode() {
+  const pick = (n) =>
+    [...crypto.getRandomValues(new Uint8Array(n))].map((x) => CODE_ALPHABET[x % CODE_ALPHABET.length]).join('');
+  return 'TQ-' + pick(5) + '-' + pick(5) + '-' + pick(5);
+}
+
+async function sha256(s) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* 粗略估算 token 数（流式响应无 usage 字段时的兜底方案） */
+function estimateTokens(text) {
+  if (!text) return 0;
+  let cjk = 0;
+  let other = 0;
+  for (const ch of text) {
+    if (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) cjk++;
+    else other++;
+  }
+  return Math.ceil((cjk * 1.2 + other / 4) * 1.1);
+}
+
+/* ---------- 数据库 ---------- */
+
+let __inited = false;
+async function ensureInit(env) {
+  if (__inited) return;
+  const db = env.DB;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, plan TEXT NOT NULL, used INTEGER DEFAULT 0, created_at INTEGER, redeemed_at INTEGER, redeemed_key TEXT)'
+    ),
+    db.prepare(
+      "CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, plan TEXT NOT NULL, quota_month INTEGER NOT NULL, used INTEGER DEFAULT 0, period_start INTEGER NOT NULL, created_at INTEGER, status TEXT DEFAULT 'active', note TEXT DEFAULT '')"
+    ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS channels (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, base_url TEXT, api_key TEXT, models TEXT, enabled INTEGER DEFAULT 1)'
+    ),
+  ]);
+  __inited = true;
+}
+
+async function getSettings(env) {
+  const row = await env.DB.prepare("SELECT v FROM meta WHERE k='settings'").first();
+  if (!row) return {};
+  try { return JSON.parse(row.v); } catch { return {}; }
+}
+
+async function setSettings(env, obj) {
+  await env.DB.prepare(
+    "INSERT INTO meta (k, v) VALUES ('settings', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v"
+  ).bind(JSON.stringify(obj)).run();
+}
+
+/* ---------- 门户页面 ---------- */
+
+function layout(title, active, body) {
+  const nav = [
+    ['/', '首页', 'home'],
+    ['/subscribe', '订阅', 'subscribe'],
+    ['/redeem', '兑换', 'redeem'],
+    ['/status', '额度', 'status'],
+    ['/docs', '文档', 'docs'],
+  ]
+    .map((n) => '<a href="' + n[0] + '" class="' + (active === n[2] ? 'on' : '') + '">' + n[1] + '</a>')
+    .join('');
+
+  return pageR(
+    '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+    '<title>' + title + ' · 天启 API</title>' +
+    '<link rel="icon" href="https://mimocodeultaspeed.github.io/tianqi/favicon.ico">' +
+    '<style>' +
+    ':root{--bg:#04060f;--card:rgba(255,255,255,.03);--bd:rgba(255,255,255,.1);--tx:#f2f5ff;--t2:rgba(242,245,255,.66);--t3:rgba(242,245,255,.4);--grad:linear-gradient(120deg,#5b8cff,#9d7bff,#4fe3ff);--mono:"Space Grotesk",Consolas,monospace}' +
+    '*{margin:0;padding:0;box-sizing:border-box}html{scroll-behavior:smooth}' +
+    'body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--tx);line-height:1.8;-webkit-font-smoothing:antialiased;overflow-x:hidden}' +
+    'body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(1100px 700px at 78% -8%,rgba(91,140,255,.14),transparent 60%),radial-gradient(900px 650px at 8% 108%,rgba(157,123,255,.1),transparent 60%)}' +
+    'a{color:inherit;text-decoration:none}ul{list-style:none}button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}' +
+    '.wrap{width:min(980px,92%);margin:0 auto}' +
+    'header{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);background:rgba(4,6,15,.75);border-bottom:1px solid var(--bd)}' +
+    '.hbar{display:flex;align-items:center;gap:28px;padding:14px 0}' +
+    '.brand{display:flex;align-items:center;gap:10px;font-weight:900}' +
+    '.bi{width:34px;height:34px;border-radius:10px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:1.05rem}' +
+    '.bt em{font-style:normal;font-size:.8rem;letter-spacing:.14em;color:var(--t3);margin-left:6px}' +
+    'nav{display:flex;gap:22px;margin-left:auto}' +
+    'nav a{font-size:.92rem;color:var(--t2);padding:4px 2px}' +
+    'nav a.on,nav a:hover{color:var(--tx)}' +
+    '.hero{padding:86px 0 30px;text-align:center}' +
+    '.hero h1{font-size:clamp(2rem,5.5vw,3.2rem);font-weight:900;line-height:1.25}' +
+    '.hero .en{font-family:var(--mono);font-size:.78rem;letter-spacing:.34em;color:var(--t3);margin-top:12px}' +
+    '.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}' +
+    '.sect{padding:46px 0 90px}' +
+    '.card{border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:26px}' +
+    '.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}' +
+    '.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}' +
+    '.k{font-family:var(--mono);font-size:.82rem;letter-spacing:.2em;color:var(--t3)}' +
+    'h2.st{font-size:1.5rem;font-weight:900;margin:10px 0 26px}' +
+    '.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4em;border-radius:999px;font-weight:500;transition:all .25s;white-space:nowrap}' +
+    '.btn-s{background:var(--grad);color:#fff;box-shadow:0 10px 30px rgba(107,122,255,.3)}' +
+    '.btn-s:hover{transform:translateY(-2px);box-shadow:0 14px 38px rgba(107,122,255,.42)}' +
+    '.btn-g{border:1px solid rgba(255,255,255,.22);color:var(--tx)}' +
+    '.btn-g:hover{background:rgba(255,255,255,.07)}' +
+    '.btn-lg{padding:.9em 2.1em;font-size:1rem}' +
+    'input,select,textarea{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:9px;color:var(--tx);padding:12px 16px;font-family:inherit;font-size:.95rem;outline:none}' +
+    'input:focus,textarea:focus,select:focus{border-color:rgba(91,140,255,.6)}' +
+    'label{display:block;font-size:.84rem;color:var(--t2);margin:16px 0 7px}' +
+    'table{width:100%;border-collapse:collapse;font-size:.88rem}' +
+    'th{text-align:left;font-weight:700;color:var(--t3);font-size:.78rem;letter-spacing:.12em;padding:10px 12px;border-bottom:1px solid var(--bd)}' +
+    'td{padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.06);color:var(--t2);word-break:break-all}' +
+    '.mono{font-family:var(--mono)}' +
+    '.tag{display:inline-block;font-size:.72rem;padding:2px 10px;border-radius:999px;border:1px solid var(--bd);color:var(--t2);margin-right:6px}' +
+    '.ok{color:#57e0ae}.bad{color:#ff8080}.warn{color:#ffc46b}' +
+    '.note{font-size:.82rem;color:var(--t3)}' +
+    '.pre{background:rgba(0,0,0,.35);border:1px solid var(--bd);border-radius:9px;padding:16px;font-family:var(--mono);font-size:.82rem;overflow-x:auto;line-height:1.7;white-space:pre-wrap;color:rgba(242,245,255,.85)}' +
+    '.bar{height:9px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}' +
+    '.bar i{display:block;height:100%;border-radius:999px;background:var(--grad)}' +
+    'footer{border-top:1px solid var(--bd);padding:26px 0;text-align:center;font-size:.8rem;color:var(--t3)}' +
+    '@media(max-width:640px){nav{gap:14px}nav a{font-size:.85rem}}' +
+    '</style></head><body>' +
+    '<header><div class="wrap hbar"><a class="brand" href="/"><span class="bi">天</span><span class="bt">天启<em>API</em></span></a><nav>' + nav + '</nav></div></header>' +
+    body +
+    '<footer><div class="wrap">© 2026 天启 TianQi · 聚合类 API 平台 · TIANQI API GATEWAY</div></footer>' +
+    '</body></html>'
+  );
+}
+
+function pageHome(request) {
+  return layout('首页', 'home',
+    '<div class="wrap"><section class="hero">' +
+    '<p class="k">TIANQI API GATEWAY</p>' +
+    '<h1>一个 Key，<span class="grad">直连所有大模型</span></h1>' +
+    '<p class="hero .en" style="font-size:.78rem;letter-spacing:.3em;color:var(--t3);margin-top:12px">ONE KEY · ALL MODELS · FROM A SPARK TO THE INFINITE</p>' +
+    '<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:36px">' +
+    '<a class="btn btn-s btn-lg" href="/subscribe">立即订阅 →</a>' +
+    '<a class="btn btn-g btn-lg" href="/redeem">兑换 API Key</a>' +
+    '</div></section>' +
+    '<section class="sect grid3">' +
+    '<a class="card" href="/subscribe"><p class="k">01 / SUBSCRIBE</p><h3 style="margin:8px 0">订阅套餐</h3><p class="note">从星火到无穷，六档额度任选，扫码即订</p></a>' +
+    '<a class="card" href="/redeem"><p class="k">02 / REDEEM</p><h3 style="margin:8px 0">兑换 Key</h3><p class="note">输入兑换码，立即获得 API Key 与当月额度</p></a>' +
+    '<a class="card" href="/status"><p class="k">03 / STATUS</p><h3 style="margin:8px 0">额度查询</h3><p class="note">输入 Key 查看剩余额度与刷新时间</p></a>' +
+    '</section>' +
+    '<section class="sect grid3" style="padding-top:0">' +
+    '<a class="card" href="/docs"><p class="k">04 / DOCS</p><h3 style="margin:8px 0">API 文档</h3><p class="note">OpenAI 兼容接口，天启软件直接填入即用</p></a>' +
+    '<a class="card" href="/status"><p class="k">05 / MODELS</p><h3 style="margin:8px 0">模型聚合</h3><p class="note">MiMo / DeepSeek / 通义千问…持续接入中</p></a>' +
+    '<a class="card" href="/subscribe"><p class="k">06 / FREE</p><h3 style="margin:8px 0">星火免费档</h3><p class="note">每月 20AP 免费额度，零成本上手</p></a>' +
+    '</section></div>'
+  );
+}
+
+function pageSubscribe(env, settings) {
+  const rows = Object.values(PLANS).map((p) =>
+    '<tr><td style="color:var(--tx);font-weight:700">' + p.name + ' ' + (p.id === 'spark' ? '<span class="tag" style="border-color:rgba(52,211,153,.4);color:#57e0ae">Free</span>' : '') + '</td>' +
+    '<td class="mono">¥' + p.price + '/月</td>' +
+    '<td class="mono">' + p.ap + 'AP <span class="note">(' + p.ap + ' 亿 tokens)</span></td>' +
+    '</tr>'
+  ).join('');
+
+  const wechat = settings.wechatQr ? '<img src="' + settings.wechatQr + '" alt="微信收款码">' : '<div class="qrbox">微信收款码<small>待配置</small></div>';
+  const alipay = settings.alipayQr ? '<img src="' + settings.alipayQr + '" alt="支付宝收款码">' : '<div class="qrbox">支付宝收款码<small>待配置</small></div>';
+
+  return layout('订阅', 'subscribe',
+    '<div class="wrap"><section class="hero">' +
+    '<p class="k">SUBSCRIBE</p>' +
+    '<h1>从一点星火，<span class="grad">到浩瀚无穷</span></h1>' +
+    '</section>' +
+    '<section class="sect">' +
+    '<div class="card"><h2 class="st">套餐一览</h2>' +
+    '<table><tr><th>套餐</th><th>价格</th><th>每月额度</th></tr>' + rows + '</table>' +
+    '<p class="note" style="margin-top:14px">* 1AP = 100,000,000 tokens（1 亿 tokens），额度每 30 天自动刷新</p></div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">订阅四步走</h2>' +
+    '<div class="grid3">' +
+    '<div class="card"><p class="k">01</p><p>扫码支付对应档位金额</p></div>' +
+    '<div class="card"><p class="k">02</p><p>附付款截图联系客服，获取兑换码</p></div>' +
+    '<div class="card"><p class="k">03</p><p>在本站「兑换」页输入兑换码，获得 API Key</p></div>' +
+    '<div class="card"><p class="k">04</p><p>天启软件「API 接入」填入本站地址与 Key，见「文档」</p></div>' +
+    '</div></div>' +
+    '<div class="card" style="margin-top:16px;text-align:center"><h2 class="st">扫码支付</h2>' +
+    '<div style="display:flex;gap:26px;justify-content:center;flex-wrap:wrap">' +
+    '<div class="qrcol">' + wechat + '<p class="note" style="margin-top:10px">微信支付</p></div>' +
+    '<div class="qrcol">' + alipay + '<p class="note" style="margin-top:10px">支付宝</p></div>' +
+    '</div>' +
+    (settings.contact ? '<p class="note" style="margin-top:18px">客服联系：' + settings.contact + '</p>' : '<p class="note" style="margin-top:18px">客服联系方式即将公布</p>') +
+    '<style>.qrbox{width:160px;height:160px;border:1px dashed rgba(255,255,255,.22);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--t3);font-size:.85rem}.qrcol{display:flex;flex-direction:column;align-items:center}.qrcol img{width:160px;height:160px;border-radius:10px;border:1px solid var(--bd)}</style>' +
+    '</div></section></div>'
+  );
+}
+
+function pageRedeem() {
+  return layout('兑换', 'redeem',
+    '<div class="wrap"><section class="hero">' +
+    '<p class="k">REDEEM</p>' +
+    '<h1>兑换码 → <span class="grad">API Key</span></h1>' +
+    '<p class="note" style="margin-top:12px">输入客服发给你的兑换码，立即生成你的专属 API Key</p>' +
+    '</section>' +
+    '<section class="sect" style="max-width:620px">' +
+    '<div class="card">' +
+    '<label>兑换码（形如 TQ-XXXXX-XXXXX-XXXXX）</label>' +
+    '<input id="code" placeholder="TQ-XXXXX-XXXXX-XXXXX" autocomplete="off">' +
+    '<button class="btn btn-s btn-lg" id="btn" style="width:100%;margin-top:18px">立即兑换</button>' +
+    '<div id="out" style="margin-top:20px"></div>' +
+    '</div>' +
+    '<p class="note" style="text-align:center;margin-top:16px">兑换后请妥善保管 Key · 每个兑换码只能用一次 · <a href="/docs" style="text-decoration:underline">怎么用？看文档</a></p>' +
+    '</section></div>' +
+    '<script>' +
+    'document.getElementById("btn").addEventListener("click", function(){' +
+    'var out=document.getElementById("out"),code=document.getElementById("code").value.trim().toUpperCase();' +
+    'if(!code){out.innerHTML="<p class=warn>请输入兑换码</p>";return}' +
+    'out.innerHTML="<p class=note>兑换中…</p>";' +
+    'fetch("/api/redeem",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:code})})' +
+    '.then(function(r){return r.json().then(function(j){return {s:r.status,j:j}})})' +
+    '.then(function(x){' +
+    'if(x.s!==200){out.innerHTML="<p class=bad>✕ "+(x.j&&x.j.error?x.j.error.message:"兑换失败")+"</p>";return}' +
+    'var d=x.j;' +
+    'out.innerHTML="<p class=k style=letter-spacing:.2em>CONGRATULATIONS · 兑换成功</p>"+' +
+    '"<p style=margin:6px 0 2px>套餐：<b>"+d.plan_name+"</b>（"+d.plan_en+"）· 每月 "+d.quota_ap+"AP</p>"+' +
+    '"<div class=pre id=keybox>"+d.key+"</div>"+' +
+    '"<button class=btn id=copybtn style=margin-top:14px;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:.6em 1.8em>复制 Key</button>"+' +
+    '"<p class=note style=margin-top:14px>下一步：天启软件「API 接入」→ 外部 OpenAI 兼容 → 地址填 <b>"+location.origin+"</b> → 粘贴此 Key → 填模型名（见<a href=/docs style=text-decoration:underline>文档</a>）</p>";' +
+    'document.getElementById("copybtn").addEventListener("click",function(){' +
+    'var t=document.createElement("textarea");t.value=d.key;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(e){}t.remove();this.innerText="已复制 ✓";' +
+    '});' +
+    '});' +
+    '});' +
+    '</script>'
+  );
+}
+
+function pageStatus() {
+  return layout('额度', 'status',
+    '<div class="wrap"><section class="hero">' +
+    '<p class="k">STATUS</p>' +
+    '<h1>我的<span class="grad">额度</span></h1>' +
+    '<p class="note" style="margin-top:12px">输入你的 API Key，查询剩余额度与刷新时间</p>' +
+    '</section>' +
+    '<section class="sect" style="max-width:620px">' +
+    '<div class="card">' +
+    '<label>API Key（sk-tq-…）</label>' +
+    '<input id="key" placeholder="sk-tq-..." autocomplete="off">' +
+    '<button class="btn btn-s btn-lg" id="btn" style="width:100%;margin-top:18px">查询额度</button>' +
+    '<div id="out" style="margin-top:20px"></div>' +
+    '</div></section></div>' +
+    '<script>' +
+    'document.getElementById("btn").addEventListener("click",function(){' +
+    'var out=document.getElementById("out"),k=document.getElementById("key").value.trim();' +
+    'if(!k){out.innerHTML="<p class=warn>请输入 Key</p>";return}' +
+    'out.innerHTML="<p class=note>查询中…</p>";' +
+    'fetch("/api/status?key="+encodeURIComponent(k)).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})' +
+    '.then(function(x){' +
+    'if(x.s!==200){out.innerHTML="<p class=bad>✕ "+(x.j&&x.j.error?x.j.error.message:"查询失败")+"</p>";return}' +
+    'var d=x.j, pct=Math.min(100,Math.round(d.used/d.quota*100));' +
+    'out.innerHTML="<p>套餐：<b>"+d.plan_name+"</b>（"+d.plan_en+"）· 状态：<b class="+(d.status==="active"?"ok>正常":"bad>已停用")+"</b></p>"+' +
+    '"<div class=bar><i style=width:"+pct+"%></i></div>"+' +
+    '"<p class=note>本月已用 "+(d.used/100000000).toFixed(3)+"AP / 共 "+d.quota_ap+"AP（"+pct+"%）</p>"+' +
+    '"<p class=note>额度刷新："+new Date(d.resets_at).toLocaleString()+"</p>";' +
+    '});' +
+    '});' +
+    '</script>'
+  );
+}
+
+function pageDocs(request) {
+  const origin = new URL(request.url).origin;
+  return layout('文档', 'docs',
+    '<div class="wrap"><section class="hero">' +
+    '<p class="k">DOCS</p>' +
+    '<h1>API <span class="grad">接入文档</span></h1>' +
+    '<p class="note" style="margin-top:12px">OpenAI 兼容接口 · 天启软件 / 任何 OpenAI 客户端均可直接使用</p>' +
+    '</section>' +
+    '<section class="sect">' +
+    '<div class="card"><h2 class="st">接入信息</h2>' +
+    '<label>API 地址（Base URL）</label><div class="pre">' + origin + '</div>' +
+    '<p class="note" style="margin-top:6px">天启软件里填的「接口地址」就是上面这个（不带 /v1 也能用，网关自动兼容）。</p>' +
+    '<label>API Key</label><div class="pre">sk-tq-xxxxxxxx（兑换页获取，Authorization: Bearer &lt;Key&gt;）</div>' +
+    '<label>模型列表（动态）</label><div class="pre" id="models">加载中…</div>' +
+    '</div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">天启软件接入（3 步）</h2>' +
+    '<div class="grid3">' +
+    '<div class="card"><p class="k">01</p><p>打开天启 → 左侧「API 接入」→ 选「外部 OpenAI 兼容」</p></div>' +
+    '<div class="card"><p class="k">02</p><p>接口地址填 <b>' + origin + '</b>，Key 粘贴你的 sk-tq-…，模型名从上方列表选</p></div>' +
+    '<div class="card"><p class="k">03</p><p>保存即可使用，额度在本站「额度」页实时可查</p></div>' +
+    '</div></div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">cURL 示例</h2>' +
+    '<div class="pre">curl ' + origin + '/v1/chat/completions \\\n' +
+    '  -H "Authorization: Bearer sk-tq-xxxx" \\\n' +
+    '  -H "Content-Type: application/json" \\\n' +
+    '  -d \'{\n' +
+    '    "model": "deepseek-chat",\n' +
+    '    "messages": [{"role": "user", "content": "你好"}]\n' +
+    '  }\'' +
+    '</div>' +
+    '<p class="note" style="margin-top:10px">额度规则：1AP = 1 亿 tokens；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。</p>' +
+    '</div>' +
+    '</section></div>' +
+    '<script>fetch("/v1/models").then(function(r){return r.json()}).then(function(j){' +
+    'var el=document.getElementById("models");' +
+    'if(j&&j.data&&j.data.length){el.innerText=j.data.map(function(m){return m.id}).join("  ·  ")}else{el.innerText="暂无模型（管理员尚未配置上游渠道）"}' +
+    '});</script>'
+  );
+}
+
+function pageAdmin() {
+  return layout('管理', 'admin',
+    '<div class="wrap"><section class="hero" style="padding-bottom:10px">' +
+    '<p class="k">ADMIN CONSOLE</p>' +
+    '<h1>管理<span class="grad">后台</span></h1>' +
+    '</section>' +
+    '<section class="sect" style="max-width:860px">' +
+    '<div class="card" id="loginCard">' +
+    '<label>管理密钥（Admin Key）</label>' +
+    '<input id="akey" type="password" placeholder="首次访问请先设置一个管理密钥（至少 8 位）">' +
+    '<button class="btn btn-s btn-lg" id="abtn" style="width:100%;margin-top:16px">进入后台 / 首次初始化</button>' +
+    '<p class="note" style="margin-top:12px" id="lhint">首次访问：输入你想设置的管理密钥并点击，即完成初始化；之后每次用同一密钥登录。</p>' +
+    '</div>' +
+    '<div id="panel" style="display:none">' +
+    '<div class="card"><h2 class="st">运营统计</h2><div id="stats" class="grid3"></div></div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">上游渠道（模型聚合）</h2>' +
+    '<div id="chlist"></div>' +
+    '<div class="grid3" style="margin-top:14px">' +
+    '<div><label>渠道名</label><input id="cname" placeholder="如 DeepSeek"></div>' +
+    '<div><label>Base URL</label><input id="curl" placeholder="https://api.deepseek.com/v1"></div>' +
+    '<div><label>上游 API Key</label><input id="ckey" placeholder="sk-..." type="password"></div>' +
+    '</div>' +
+    '<label>模型名（逗号分隔，OpenAI 兼容命名）</label><input id="cmodels" placeholder="deepseek-chat, deepseek-reasoner">' +
+    '<button class="btn btn-s" id="cadd" style="margin-top:16px;padding:.7em 1.8em">添加渠道</button>' +
+    '</div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">生成兑换码</h2>' +
+    '<div class="grid3">' +
+    '<div><label>套餐</label><select id="gplan">' + Object.values(PLANS).map((p) => '<option value="' + p.id + '">' + p.name + '（' + p.ap + 'AP）</option>').join('') + '</select></div>' +
+    '<div><label>数量</label><input id="gcount" type="number" value="5" min="1" max="100"></div>' +
+    '<div><label>&nbsp;</label><button class="btn btn-s" id="gbtn" style="width:100%;padding:.7em 0">生成</button></div>' +
+    '</div>' +
+    '<div id="gout" style="margin-top:14px"></div>' +
+    '<div id="clist" style="margin-top:16px"></div>' +
+    '</div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">设置（客服联系方式 / 收款码）</h2>' +
+    '<label>客服联系方式（将展示在订阅页）</label><input id="scontact" placeholder="如 微信 tianqi-kefu 或 邮箱 kefu@tianqiagent.xin">' +
+    '<label>微信收款码图片地址（可选）</label><input id="swechat" placeholder="https://.../wechat-qr.png">' +
+    '<label>支付宝收款码图片地址（可选）</label><input id="salipay" placeholder="https://.../alipay-qr.png">' +
+    '<button class="btn btn-s" id="ssave" style="margin-top:16px;padding:.7em 1.8em">保存设置</button>' +
+    '</div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">API Key 列表</h2><div id="klist"></div></div>' +
+    '</div></section></div>' +
+    '<script>' +
+    'var AK=localStorage.getItem("tq_admin_key")||"";' +
+    'function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"content-type":"application/json","x-admin-key":AK},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})}' +
+    'function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}' +
+    'function fmtAp(n){return (n/100000000).toFixed(3)+"AP"}' +
+    'function ts(t){return t?new Date(t).toLocaleString():"-"}' +
+    'document.getElementById("abtn").addEventListener("click",function(){' +
+    'AK=document.getElementById("akey").value.trim();' +
+    'if(!AK){alert("请输入管理密钥");return}' +
+    'api("/api/admin/check").then(function(x){' +
+    'if(x.s===200){localStorage.setItem("tq_admin_key",AK);boot()}' +
+    'else if(x.s===404){api("/api/admin/setup",{method:"POST",body:{adminKey:AK}}).then(function(y){if(y.s===200){localStorage.setItem("tq_admin_key",AK);boot()}else{alert(y.j&&y.j.error?y.j.error.message:"初始化失败")}})}' +
+    'else{alert("管理密钥错误")}' +
+    '});' +
+    '});' +
+    'function boot(){' +
+    'document.getElementById("loginCard").style.display="none";document.getElementById("panel").style.display="block";' +
+    'api("/api/admin/stats").then(function(x){' +
+    'if(x.s!==200)return;' +
+    'var s=x.j;' +
+    'document.getElementById("stats").innerHTML=' +
+    '"<div class=card><p class=k>KEYS</p><p style=font-size:1.7rem;font-weight:900>"+s.keys_total+"</p><p class=note>生效 "+s.keys_active+"</p></div>"+' +
+    '"<div class=card><p class=k>CODES</p><p style=font-size:1.7rem;font-weight:900>"+s.codes_used+"/"+s.codes_total+"</p><p class=note>已兑换/总数</p></div>"+' +
+    '"<div class=card><p class=k>TOKENS</p><p style=font-size:1.7rem;font-weight:900>"+fmtAp(s.tokens_used)+"</p><p class=note>累计用量</p></div>";' +
+    '});' +
+    'loadChannels();loadCodes();loadKeys();loadSettings();' +
+    '}' +
+    'function loadChannels(){api("/api/admin/channels").then(function(x){' +
+    'if(x.s!==200)return;var h="<table><tr><th>渠道</th><th>Base URL</th><th>模型</th><th>状态</th><th></th></tr>";' +
+    'x.j.channels.forEach(function(c){h+="<tr><td>"+esc(c.name)+"</td><td class=mono>"+esc(c.base_url)+"</td><td>"+esc(JSON.parse(c.models).join(", "))+"</td><td>"+(c.enabled?"<span class=ok>启用</span>":"<span class=bad>停用</span>")+"</td><td><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=tog("+c.id+")>"+(c.enabled?"停用":"启用")+"</button></td></tr>"});' +
+    'document.getElementById("chlist").innerHTML=h+"</table>";' +
+    '});}' +
+    'window.tog=function(id){api("/api/admin/channel-toggle",{method:"POST",body:{id:id}}).then(loadChannels)};' +
+    'document.getElementById("cadd").addEventListener("click",function(){' +
+    'var name=document.getElementById("cname").value.trim(),base=document.getElementById("curl").value.trim().replace(/\\/$/,""),key=document.getElementById("ckey").value.trim(),models=document.getElementById("cmodels").value.split(",").map(function(s){return s.trim()}).filter(Boolean);' +
+    'if(!name||!base||!key||!models.length){alert("请完整填写渠道信息");return}' +
+    'api("/api/admin/channels",{method:"POST",body:{name:name,baseUrl:base,apiKey:key,models:models}}).then(function(x){if(x.s===200){loadChannels();alert("渠道已添加")}else{alert(x.j&&x.j.error?x.j.error.message:"添加失败")}});' +
+    '});' +
+    'document.getElementById("gbtn").addEventListener("click",function(){' +
+    'var plan=document.getElementById("gplan").value,count=parseInt(document.getElementById("gcount").value,10)||1;' +
+    'api("/api/admin/codes",{method:"POST",body:{plan:plan,count:count}}).then(function(x){' +
+    'if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"生成失败");return}' +
+    'document.getElementById("gout").innerHTML="<p class=ok>已生成 "+x.j.codes.length+" 个兑换码：</p><div class=pre>"+x.j.codes.join("\\n")+"</div>";' +
+    'loadCodes();' +
+    '});' +
+    '});' +
+    'function loadCodes(){api("/api/admin/codes").then(function(x){' +
+    'if(x.s!==200)return;var h="<table><tr><th>兑换码</th><th>套餐</th><th>状态</th><th>生成时间</th></tr>";' +
+    'x.j.codes.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(c.plan)+"</td><td>"+(c.used?"<span class=ok>已兑换</span>":"<span class=warn>未使用</span>")+"</td><td class=note>"+ts(c.created_at)+"</td></tr>"});' +
+    'document.getElementById("clist").innerHTML=h+"</table>";' +
+    '});}' +
+    'function loadKeys(){api("/api/admin/keys").then(function(x){' +
+    'if(x.s!==200)return;var ks=x.j.keys,h="<table><tr><th>Key</th><th>套餐</th><th>本月用量</th><th>状态</th><th>创建时间</th><th></th></tr>";' +
+    'for(var i=0;i<ks.length;i++){var k=ks[i];h+="<tr><td class=mono>"+esc(k.key)+"</td><td>"+esc(k.plan)+"</td><td>"+fmtAp(k.used)+" / "+fmtAp(k.quota_month)+"</td><td>"+(k.status==="active"?"<span class=ok>正常</span>":"<span class=bad>已停用</span>")+"</td><td class=note>"+ts(k.created_at)+"</td><td><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ktog("+i+")>"+(k.status==="active"?"停用":"启用")+"</button></td></tr>"}' +
+    'window.__keys=ks;' +
+    'document.getElementById("klist").innerHTML=h+"</table>";' +
+    '});}' +
+    'window.ktog=function(i){var key=window.__keys[i].key;api("/api/admin/key-toggle",{method:"POST",body:{key:key}}).then(loadKeys)};' +
+    'function loadSettings(){api("/api/admin/settings").then(function(x){' +
+    'if(x.s!==200)return;var s=x.j;' +
+    'document.getElementById("scontact").value=s.contact||"";' +
+    'document.getElementById("swechat").value=s.wechatQr||"";' +
+    'document.getElementById("salipay").value=s.alipayQr||"";' +
+    '});}' +
+    'document.getElementById("ssave").addEventListener("click",function(){' +
+    'api("/api/admin/settings",{method:"POST",body:{contact:document.getElementById("scontact").value.trim(),wechatQr:document.getElementById("swechat").value.trim(),alipayQr:document.getElementById("salipay").value.trim()}}).then(function(x){alert(x.s===200?"已保存":"保存失败")});' +
+    '});' +
+    'if(AK){api("/api/admin/check").then(function(x){if(x.s===200)boot()})}' +
+    '</script>'
+  );
+}
+
+/* ---------- 公开 API ---------- */
+
+async function apiRedeem(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+  const code = String((body && body.code) || '').trim().toUpperCase();
+  if (!code) return errR(400, '请提供兑换码');
+
+  const row = await env.DB.prepare('SELECT * FROM codes WHERE code=?').bind(code).first();
+  if (!row) return errR(404, '兑换码不存在，请核对输入');
+  if (row.used) return errR(409, '该兑换码已被使用');
+
+  const plan = PLANS[row.plan];
+  if (!plan) return errR(400, '兑换码套餐无效，请联系管理员');
+
+  const apiKey = genApiKey();
+  const now = Date.now();
+
+  const upd = await env.DB.prepare(
+    'UPDATE codes SET used=1, redeemed_at=?, redeemed_key=? WHERE code=? AND used=0'
+  ).bind(now, apiKey, code).run();
+  if (!upd.meta || upd.meta.changes !== 1) return errR(409, '该兑换码已被使用');
+
+  await env.DB.prepare(
+    'INSERT INTO keys (key, plan, quota_month, used, period_start, created_at, status, note) VALUES (?,?,?,?,?,?,?,?)'
+  ).bind(apiKey, row.plan, plan.ap * AP, 0, now, now, 'active', 'code:' + code).run();
+
+  return R(200, {
+    key: apiKey,
+    plan: row.plan,
+    plan_name: plan.name,
+    plan_en: plan.en,
+    quota_ap: plan.ap,
+    api_base: new URL(request.url).origin,
+  });
+}
+
+async function apiStatus(request, env) {
+  const url = new URL(request.url);
+  const key = (url.searchParams.get('key') || '').trim();
+  if (!key) return errR(400, '请提供 key 参数');
+
+  let row = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
+  if (!row) return errR(404, 'Key 不存在');
+  return R(200, {
+    plan: row.plan,
+    plan_name: (PLANS[row.plan] || {}).name || row.plan,
+    plan_en: (PLANS[row.plan] || {}).en || '',
+    quota: row.quota_month,
+    quota_ap: Math.round(row.quota_month / AP),
+    used: row.used,
+    resets_at: row.period_start + PERIOD_MS,
+    status: row.status,
+  });
+}
+
+/* ---------- OpenAI 兼容 ---------- */
+
+async function apiModels(env) {
+  const chans = (await env.DB.prepare('SELECT models FROM channels WHERE enabled=1').all()).results;
+  const set = new Set();
+  for (const c of chans) {
+    try { JSON.parse(c.models || '[]').forEach((m) => set.add(m)); } catch {}
+  }
+  return R(200, {
+    object: 'list',
+    data: [...set].map((id) => ({ id, object: 'model', created: 0, owned_by: 'tianqi' })),
+  });
+}
+
+async function pickChannel(env, model) {
+  const chans = (await env.DB.prepare('SELECT * FROM channels WHERE enabled=1').all()).results;
+  if (!chans.length) return { error: '网关尚未配置上游模型渠道，请联系管理员（管理后台 → 上游渠道）' };
+  if (!model) return { channel: chans[0], all: chans };
+  for (const c of chans) {
+    try {
+      if (JSON.parse(c.models || '[]').includes(model)) return { channel: c, all: chans };
+    } catch {}
+  }
+  return { error: '模型 ' + model + ' 不存在，可用模型见 /v1/models' };
+}
+
+async function recordUsage(env, key, tokens) {
+  if (!tokens || tokens <= 0) return;
+  await env.DB.prepare('UPDATE keys SET used = used + ? WHERE key=?').bind(tokens, key).run();
+}
+
+async function apiChat(request, env, ctx) {
+  const auth = request.headers.get('authorization') || '';
+  const key = auth.replace(/^Bearer\s+/i, '').trim();
+  if (!key) return errR(401, '缺少 API Key：请在请求头携带 Authorization: Bearer <你的天启Key>', 'auth_error');
+
+  let row = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
+  if (!row) return errR(401, 'API Key 无效', 'auth_error');
+  if (row.status !== 'active') return errR(403, '该 Key 已被停用，请联系管理员', 'auth_error');
+
+  /* 30 天周期自动刷新 */
+  const now = Date.now();
+  if (now - row.period_start >= PERIOD_MS) {
+    row.used = 0;
+    row.period_start = now;
+    await env.DB.prepare('UPDATE keys SET used=0, period_start=? WHERE key=?').bind(now, key).run();
+  }
+
+  let body;
+  try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON', 'invalid_request_error'); }
+  if (!Array.isArray(body.messages) || !body.messages.length) {
+    return errR(400, 'messages 不能为空', 'invalid_request_error');
+  }
+
+  const picked = await pickChannel(env, body.model);
+  if (picked.error) return errR(400, picked.error, 'invalid_request_error');
+  const channel = picked.channel;
+  const model = body.model || (() => { try { return JSON.parse(channel.models)[0]; } catch { return 'gpt-3.5-turbo'; } })();
+
+  if (row.used >= row.quota_month) {
+    return errR(429, '本月额度已用完（' + Math.round(row.quota_month / AP) + 'AP），额度每 30 天自动刷新，或升级套餐', 'quota_exceeded');
+  }
+
+  const upBody = { ...body, model };
+  const isStream = !!body.stream;
+  const addedOpt = isStream && !upBody.stream_options;
+  if (addedOpt) upBody.stream_options = { include_usage: true };
+
+  const doFetch = () =>
+    fetch(channel.base_url.replace(/\/+$/, '') + '/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + channel.api_key },
+      body: JSON.stringify(upBody),
+    });
+
+  let up = await doFetch();
+  if (!up.ok && up.status === 400 && addedOpt) {
+    delete upBody.stream_options;
+    up = await doFetch();
+  }
+  if (!up.ok) {
+    const t = await up.text();
+    return new Response(t || JSON.stringify({ error: { message: '上游错误 ' + up.status } }), {
+      status: up.status,
+      headers: { 'content-type': 'application/json; charset=utf-8', ...CORS },
+    });
+  }
+
+  if (!isStream) {
+    const data = await up.json();
+    const usage = data && data.usage && data.usage.total_tokens ? data.usage.total_tokens : 0;
+    const tokens = usage || estimateTokens(JSON.stringify(body.messages)) + estimateTokens(JSON.stringify(data.choices || ''));
+    ctx.waitUntil(recordUsage(env, key, tokens));
+    return new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', ...CORS },
+    });
+  }
+
+  /* 流式：透传并计量 */
+  const { readable, writable } = new TransformStream();
+  ctx.waitUntil(pipeAndMeter(up.body, writable, env, key, body));
+  return new Response(readable, {
+    status: 200,
+    headers: {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache',
+      ...CORS,
+    },
+  });
+}
+
+async function pipeAndMeter(upstreamBody, writable, env, key, reqBody) {
+  const reader = upstreamBody.getReader();
+  const writer = writable.getWriter();
+  const dec = new TextDecoder();
+  let buf = '';
+  let usageTokens = 0;
+  let outText = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      await writer.write(value);
+      const s = dec.decode(value, { stream: true });
+      buf = (buf + s).slice(-8192);
+      const um = buf.match(/"usage"\s*:\s*\{[^{}]*"total_tokens"\s*:\s*(\d+)/);
+      if (um) usageTokens = parseInt(um[1], 10);
+      const cm = s.match(/"content"\s*:\s*"((?:\\.|[^"\\])*)"/g);
+      if (cm) for (const c of cm) outText += c;
+    }
+    await writer.close();
+  } catch (e) {
+    try { await writer.abort(e); } catch {}
+    return;
+  }
+  const tokens = usageTokens || estimateTokens(JSON.stringify(reqBody.messages)) + estimateTokens(outText);
+  await recordUsage(env, key, tokens);
+}
+
+/* ---------- 管理 API ---------- */
+
+async function isAdmin(env, request) {
+  const h = request.headers.get('x-admin-key') || '';
+  if (!h) return false;
+  const row = await env.DB.prepare("SELECT v FROM meta WHERE k='admin_hash'").first();
+  if (!row) return false;
+  return (await sha256(h)) === row.v;
+}
+
+async function handleAdmin(request, env, path) {
+  /* 首次初始化（仅当尚未设置管理密钥时可用） */
+  if (path === '/api/admin/setup' && request.method === 'POST') {
+    const row = await env.DB.prepare("SELECT v FROM meta WHERE k='admin_hash'").first();
+    if (row) return errR(403, '管理员已初始化，无法重复设置');
+    let body;
+    try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+    const ak = String((body && body.adminKey) || '').trim();
+    if (ak.length < 8) return errR(400, '管理密钥至少 8 位');
+    await env.DB.prepare('INSERT INTO meta (k, v) VALUES (?,?)').bind('admin_hash', await sha256(ak)).run();
+    return R(200, { ok: true });
+  }
+
+  if (path === '/api/admin/check') {
+    if (!(await env.DB.prepare("SELECT v FROM meta WHERE k='admin_hash'").first())) {
+      return errR(404, '未初始化');
+    }
+    if (!(await isAdmin(env, request))) return errR(401, '管理密钥无效');
+    return R(200, { ok: true });
+  }
+
+  if (!(await isAdmin(env, request))) return errR(401, '管理密钥无效');
+
+  if (path === '/api/admin/settings') {
+    if (request.method === 'GET') return R(200, await getSettings(env));
+    if (request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+      await setSettings(env, {
+        contact: String(body.contact || ''),
+        wechatQr: String(body.wechatQr || ''),
+        alipayQr: String(body.alipayQr || ''),
+      });
+      return R(200, { ok: true });
+    }
+  }
+
+  if (path === '/api/admin/channels') {
+    if (request.method === 'GET') {
+      const rows = (await env.DB.prepare('SELECT id, name, base_url, models, enabled FROM channels ORDER BY id').all()).results;
+      return R(200, { channels: rows });
+    }
+    if (request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+      const name = String(body.name || '').trim();
+      const baseUrl = String(body.baseUrl || '').trim().replace(/\/+$/, '');
+      const apiKey = String(body.apiKey || '').trim();
+      const models = Array.isArray(body.models) ? body.models.map(String).filter(Boolean) : [];
+      if (!name || !baseUrl || !apiKey || !models.length) return errR(400, 'name / baseUrl / apiKey / models 均不能为空');
+      if (!/^https?:\/\//.test(baseUrl)) return errR(400, 'baseUrl 必须以 http(s):// 开头');
+      await env.DB.prepare('INSERT INTO channels (name, base_url, api_key, models, enabled) VALUES (?,?,?,?,1)')
+        .bind(name, baseUrl, apiKey, JSON.stringify(models)).run();
+      return R(200, { ok: true });
+    }
+  }
+
+  if (path === '/api/admin/channel-toggle' && request.method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    await env.DB.prepare('UPDATE channels SET enabled = 1 - enabled WHERE id=?').bind(Number(body.id) || 0).run();
+    return R(200, { ok: true });
+  }
+
+  if (path === '/api/admin/codes') {
+    if (request.method === 'GET') {
+      const rows = (await env.DB.prepare('SELECT code, plan, used, created_at, redeemed_at FROM codes ORDER BY created_at DESC LIMIT 200').all()).results;
+      return R(200, { codes: rows });
+    }
+    if (request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+      const plan = String(body.plan || '');
+      if (!PLANS[plan]) return errR(400, '套餐无效，可选：' + Object.keys(PLANS).join(', '));
+      const count = Math.min(100, Math.max(1, parseInt(body.count, 10) || 1));
+      const codes = [];
+      for (let i = 0; i < count; i++) codes.push(genCode());
+      const now = Date.now();
+      await env.DB.batch(
+        codes.map((c) => env.DB.prepare('INSERT INTO codes (code, plan, used, created_at) VALUES (?,?,0,?)').bind(c, plan, now))
+      );
+      return R(200, { codes });
+    }
+  }
+
+  if (path === '/api/admin/keys' && request.method === 'GET') {
+    const rows = (await env.DB.prepare(
+      'SELECT key, plan, quota_month, used, period_start, created_at, status FROM keys ORDER BY created_at DESC LIMIT 200'
+    ).all()).results;
+    return R(200, { keys: rows });
+  }
+
+  if (path === '/api/admin/key-toggle' && request.method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const k = String(body.key || '');
+    if (!k) return errR(400, 'key 不能为空');
+    await env.DB.prepare("UPDATE keys SET status = CASE WHEN status='active' THEN 'disabled' ELSE 'active' END WHERE key=?").bind(k).run();
+    return R(200, { ok: true });
+  }
+
+  if (path === '/api/admin/stats' && request.method === 'GET') {
+    const keysTotal = (await env.DB.prepare('SELECT COUNT(*) AS c FROM keys').first()).c;
+    const keysActive = (await env.DB.prepare("SELECT COUNT(*) AS c FROM keys WHERE status='active'").first()).c;
+    const codesTotal = (await env.DB.prepare('SELECT COUNT(*) AS c FROM codes').first()).c;
+    const codesUsed = (await env.DB.prepare('SELECT COUNT(*) AS c FROM codes WHERE used=1').first()).c;
+    const tokensUsed = (await env.DB.prepare('SELECT COALESCE(SUM(used),0) AS s FROM keys').first()).s;
+    return R(200, { keys_total: keysTotal, keys_active: keysActive, codes_total: codesTotal, codes_used: codesUsed, tokens_used: tokensUsed });
+  }
+
+  return errR(404, '未知管理接口');
+}
+
+/* ---------- 主路由 ---------- */
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+
+    try {
+      await ensureInit(env);
+
+      if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+
+      /* 页面 */
+      if (method === 'GET') {
+        if (path === '/' || path === '/index.html') return pageHome(request);
+        if (path === '/subscribe') {
+          const settings = await getSettings(env);
+          return pageSubscribe(env, settings);
+        }
+        if (path === '/redeem') return pageRedeem();
+        if (path === '/status') return pageStatus();
+        if (path === '/docs') return pageDocs(request);
+        if (path === '/admin') return pageAdmin();
+      }
+
+      /* 公开 API */
+      if (path === '/api/redeem' && method === 'POST') return apiRedeem(request, env);
+      if (path === '/api/status' && method === 'GET') return apiStatus(request, env);
+
+      /* 管理 API */
+      if (path.startsWith('/api/admin/')) return handleAdmin(request, env, path);
+
+      /* OpenAI 兼容 */
+      if (path === '/v1/models' && method === 'GET') return apiModels(env);
+      if (path === '/v1/chat/completions' && method === 'POST') return apiChat(request, env, ctx);
+
+      return errR(404, '接口不存在：' + method + ' ' + path, 'not_found');
+    } catch (e) {
+      return errR(500, '网关内部错误：' + (e && e.message ? e.message : String(e)));
+    }
+  },
+};
