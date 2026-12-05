@@ -3,22 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>天启 — 会自己动手干活的 AI 桌面智能体</title>
-  <meta name="description" content="天启是桌面端多智能体（Multi-Agent）软件：你用中文说清任务，它自己规划、执行、验收，读写文件、修复代码、运行命令，密钥只存本机。" />
+  <title>天启 TianQi — 会自己动手干活的 AI 桌面智能体</title>
+  <meta name="description" content="你好，我是天启。你用中文说清任务，我规划、执行、验收，读写文件、修复代码、运行命令，直到把事办成。密钥只存本机。" />
   <link rel="icon" href="favicon.ico" type="image/x-icon" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 
+  <!-- 星空画布（全站背景） -->
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
   <!-- ===== 导航栏 ===== -->
   <header class="navbar" id="navbar">
     <div class="container nav-inner">
-      <a href="#" class="logo">
+      <a href="#top" class="logo">
         <span class="logo-icon">天</span>
-        <span class="logo-text">天启<span class="logo-accent">Agent</span></span>
+        <span class="logo-text">天启<em>TianQi</em></span>
       </a>
 
       <nav class="nav-links" id="navLinks">
@@ -30,10 +33,7 @@
       </nav>
 
       <div class="nav-actions">
-        <a href="#download" class="btn btn-primary btn-sm">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          免费下载
-        </a>
+        <a href="#download" class="btn btn-solid btn-sm">免费下载</a>
       </div>
 
       <button class="menu-toggle" id="menuToggle" aria-label="打开菜单">
@@ -42,154 +42,156 @@
     </div>
   </header>
 
-  <main>
-    <!-- ===== Hero ===== -->
+  <main id="top">
+
+    <!-- ===== HERO · 巨型排版 + 文字墙 ===== -->
     <section class="hero">
-      <div class="hero-bg">
-        <div class="orb orb-1"></div>
-        <div class="orb orb-2"></div>
-        <div class="orb orb-3"></div>
-        <div class="grid-overlay"></div>
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-row" style="--d:90s"><span>天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · </span><span>天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · </span></div>
+        <div class="marquee-row rev" style="--d:110s"><span>T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · </span><span>T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · </span></div>
+        <div class="marquee-row" style="--d:70s"><span>规 划 · 执 行 · 验 收 · 规 划 · 执 行 · 验 收 · 规 划 · 执 行 · 验 收 · 规 划 · 执 行 · 验 收 · </span><span>规 划 · 执 行 · 验 收 · 规 划 · 执 行 · 验 收 · 规 划 · 执 行 · 验 收 · 规 划 · 执 行 · 验 收 · </span></div>
+        <div class="marquee-row rev" style="--d:130s"><span>T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · </span><span>T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · T I A N Q I · 天 启 · </span></div>
       </div>
 
       <div class="container hero-inner">
-        <div class="hero-badge reveal">
-          <span class="badge-dot"></span>
-          天启 V1.0 内测版已发布 · Windows 桌面端
-        </div>
+        <p class="hero-badge reveal"><span class="badge-dot"></span>天启 V1.0 内测版 · Windows 桌面端</p>
 
-        <h1 class="hero-title reveal">
-          不止会聊天，<br />更会<span class="text-gradient">动手干活</span>
-        </h1>
+        <h1 class="hero-title reveal">你好，<br />我是<em class="grad">天启</em></h1>
+        <p class="hero-en reveal">HELLO, I'M TIANQI — THE AGENT THAT GETS THINGS DONE</p>
 
-        <p class="hero-subtitle reveal">
-          天启是桌面端多智能体（Multi-Agent）软件。你用中文说清任务，
-          它自己<b>规划 → 执行 → 验收</b>：读写文件、修复代码、运行命令，
-          干不完自动返工，直到把事办成。
+        <p class="hero-sub reveal">
+          我不止会聊天。你说清任务，我<b>规划 → 执行 → 验收</b>：<br class="br-lg" />
+          读写文件、修复代码、运行命令，验收不过就返工，直到把事办成。
         </p>
 
         <div class="hero-actions reveal">
-          <a href="#download" class="btn btn-primary btn-lg">
-            免费下载 Windows 版
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-          <a href="#how" class="btn btn-outline btn-lg">
-            <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-            看它怎么干活
-          </a>
+          <a href="#download" class="btn btn-solid btn-lg">免费下载 Windows 版 →</a>
+          <a href="#about" class="btn btn-ghost btn-lg">了解我</a>
+        </div>
+      </div>
+
+      <a href="#about" class="scroll-hint" aria-label="向下滚动">↓</a>
+    </section>
+
+    <!-- ===== 01 · 我是谁 ===== -->
+    <section class="section sec-about" id="about">
+      <div class="container container-narrow">
+        <div class="sec-head reveal">
+          <div class="sec-no">01</div>
+          <p class="sec-meta">ABOUT ME · 我是谁</p>
         </div>
 
-        <!-- 真实界面截图 -->
-        <div class="hero-shot reveal">
-          <img src="img/app-window.png" alt="天启 V1.5 桌面端真实界面：中文输入任务，自动规划、执行、验收" />
-          <p class="hero-shot-note">天启 V1.5 桌面端真实界面 · 中文直接下指令</p>
+        <div class="manifesto reveal">
+          <p>你好，我是天启。</p>
+          <p>人们习惯了与智能<b>对话</b>，我选择<b>动手</b>。</p>
+          <p>你用一句中文描述任务，我便将它拆解为有序的步骤——像星辰各有轨道；我读写文件、执行命令、验证结果——像引力推动万物运转；若验收未过，我带着原因重来——像宇宙从不接受半成的秩序。</p>
+          <p>我不只回答问题，我<em>交付结果</em>。</p>
         </div>
 
-        <!-- 数据统计 -->
-        <div class="hero-stats reveal">
-          <div class="stat">
-            <span class="stat-num" data-count="3">0</span>
-            <p>大角色协同<br />规划 · 执行 · 验收</p>
+        <div class="philosophy">
+          <div class="phil-item reveal">
+            <span class="phil-no">01</span>
+            <h3>规划 <em>PLANNER</em></h3>
+            <p>把混沌的任务，拆解为有序的步骤。</p>
           </div>
-          <div class="stat">
-            <span class="stat-num" data-count="20">0</span>
-            <p>步自主执行上限<br />遇错自动修正重试</p>
+          <div class="phil-item reveal">
+            <span class="phil-no">02</span>
+            <h3>执行 <em>EXECUTOR</em></h3>
+            <p>让语言落到文件与命令里，遇错自我修正。</p>
           </div>
-          <div class="stat">
-            <span class="stat-num" data-count="2">0</span>
-            <p>轮自动返工<br />验收不过就重做</p>
+          <div class="phil-item reveal">
+            <span class="phil-no">03</span>
+            <h3>验收 <em>SUPERVISOR</em></h3>
+            <p>以结果为凭，不通过则返工重来。</p>
           </div>
-          <div class="stat">
-            <span class="stat-num" data-count="100">0</span>
-            <p>% 密钥本地存储<br />绝不上传云端</p>
-          </div>
+        </div>
+
+        <div class="stats reveal">
+          <div class="stat"><span class="stat-num" data-count="3">0</span><p>大角色协同<br />规划 · 执行 · 验收</p></div>
+          <div class="stat"><span class="stat-num" data-count="20">0</span><p>步自主执行上限<br />遇错自动修正重试</p></div>
+          <div class="stat"><span class="stat-num" data-count="2">0</span><p>轮自动返工<br />验收不过就重做</p></div>
+          <div class="stat"><span class="stat-num" data-count="100">0</span><p>% 密钥本地存储<br />绝不上传云端</p></div>
         </div>
       </div>
     </section>
 
-    <!-- ===== 兼容生态 ===== -->
-    <section class="trust">
+    <!-- ===== 02 · 一睹真容 ===== -->
+    <section class="section sec-showcase" id="showcase">
       <div class="container">
-        <p class="trust-title reveal">支持接入这些模型服务</p>
-        <div class="trust-logos reveal">
-          <span class="trust-logo">小米 MiMo</span>
-          <span class="trust-logo">DeepSeek</span>
-          <span class="trust-logo">通义千问</span>
-          <span class="trust-logo">智谱 GLM</span>
-          <span class="trust-logo">Moonshot Kimi</span>
-          <span class="trust-logo">OpenAI 兼容接口</span>
+        <div class="sec-head reveal">
+          <div class="sec-no">02</div>
+          <p class="sec-meta">IN ACTION · 一睹真容</p>
+          <h2 class="sec-title">真实界面，<em class="grad">真实交付</em></h2>
+          <p class="sec-desc">这不是概念图——是天启 V1.5 在 Windows 上运行的实拍界面。</p>
+        </div>
+
+        <div class="shot-frame reveal">
+          <img src="img/app-window.png" alt="天启 V1.5 桌面端真实界面：中文输入任务，自动规划、执行、验收" />
+        </div>
+        <p class="shot-note reveal">天启 V1.5 桌面端真实界面 · 中文直接下指令</p>
+
+        <div class="trust reveal">
+          <p class="trust-title">可接入这些模型服务</p>
+          <div class="trust-logos">
+            <span>小米 MiMo</span><span>DeepSeek</span><span>通义千问</span><span>智谱 GLM</span><span>Moonshot Kimi</span><span>OpenAI 兼容接口</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ===== 核心能力 ===== -->
+    <!-- ===== 03 · 核心能力 ===== -->
     <section class="section" id="features">
       <div class="container">
-        <div class="section-head reveal">
-          <span class="section-tag">核心能力</span>
-          <h2 class="section-title">一个智能体，<span class="text-gradient">一支团队</span></h2>
-          <p class="section-desc">天启内置三大角色分工协作，像一支真正的团队一样交付任务。</p>
+        <div class="sec-head reveal">
+          <div class="sec-no">03</div>
+          <p class="sec-meta">CAPABILITIES · 核心能力</p>
+          <h2 class="sec-title">一个智能体，<em class="grad">一支团队</em></h2>
+          <p class="sec-desc">内置三大角色分工协作，像一支真正的团队一样交付任务。</p>
         </div>
 
         <div class="feature-grid">
           <div class="feature-card reveal">
-            <div class="feature-icon icon-blue">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
-            </div>
+            <span class="feat-no">01</span>
             <h3>三角色编排</h3>
-            <p>规划者 Planner 拆解任务 → 执行者 Executor 逐步完成 → 验收者 Supervisor 对照目标审查，不通过自动带着原因返工。</p>
+            <p>规划者拆解任务 → 执行者逐步完成 → 验收者对照目标审查，不通过自动带着原因返工。</p>
           </div>
-
           <div class="feature-card reveal">
-            <div class="feature-icon icon-purple">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            </div>
+            <span class="feat-no">02</span>
             <h3>会动手的执行器</h3>
-            <p>基于 ReAct 工具调用：search / read 摸清现状，write_file / replace 修改文件，run_command 运行验证。工具报错会自己分析原因、修正后重试。</p>
+            <p>基于 ReAct 工具调用：search / read 摸清现状，write_file / replace 修改文件，run_command 运行验证，报错自己修正重试。</p>
           </div>
-
           <div class="feature-card reveal">
-            <div class="feature-icon icon-cyan">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-            </div>
+            <span class="feat-no">03</span>
             <h3>自迭代进化</h3>
-            <p>每次任务的经验自动沉淀为「教训」，下次规划和执行时自动带上，同样的坑不踩第二次，越用越聪明。</p>
+            <p>每次任务的经验沉淀为「教训」，下次规划与执行自动带上，同样的坑不踩第二次。</p>
           </div>
-
           <div class="feature-card reveal">
-            <div class="feature-icon icon-green">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-            </div>
+            <span class="feat-no">04</span>
             <h3>快速通道</h3>
-            <p>简单任务自动识别，跳过规划与验收两次大模型调用，单步直出结果，墙钟耗时直接减半，快慢两挡智能调度。</p>
+            <p>简单任务自动识别，跳过规划与验收两次大模型调用，单步直出，耗时直接减半。</p>
           </div>
-
           <div class="feature-card reveal">
-            <div class="feature-icon icon-pink">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-            </div>
+            <span class="feat-no">05</span>
             <h3>纯图形界面</h3>
-            <p>双击启动，无需记任何命令。中文直接描述任务，回车发送、Shift+Enter 换行，左侧一键访问设置、日志与帮助。</p>
+            <p>双击启动，无需记任何命令。中文直接描述任务，回车发送、Shift+Enter 换行。</p>
           </div>
-
           <div class="feature-card reveal">
-            <div class="feature-icon icon-orange">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-            </div>
+            <span class="feat-no">06</span>
             <h3>密钥本地存储</h3>
-            <p>API Key 只保存在你自己的电脑上，全程不上传云端。你的密钥你做主，隐私与安全完全可控。</p>
+            <p>API Key 只保存在你自己的电脑上，全程不上传云端。你的密钥你做主。</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ===== 工作原理 ===== -->
+    <!-- ===== 04 · 工作原理 ===== -->
     <section class="section section-alt" id="how">
       <div class="container">
-        <div class="section-head reveal">
-          <span class="section-tag">工作原理</span>
-          <h2 class="section-title">一句话进来，<span class="text-gradient">一个结果出去</span></h2>
-          <p class="section-desc">看天启如何把你的自然语言变成已完成的任务。</p>
+        <div class="sec-head reveal">
+          <div class="sec-no">04</div>
+          <p class="sec-meta">HOW IT WORKS · 工作原理</p>
+          <h2 class="sec-title">一句话进来，<em class="grad">一个结果出去</em></h2>
+          <p class="sec-desc">看天启如何把你的自然语言变成已完成的任务。</p>
         </div>
 
         <div class="flow reveal">
@@ -198,7 +200,7 @@
             <div class="flow-card">
               <span class="flow-role">你说</span>
               <h4>中文描述任务</h4>
-              <p>“这段代码为什么报错？”<br/>“帮我把桌面文件按类型整理好”</p>
+              <p>“这段代码为什么报错？”<br />“帮我把桌面文件按类型整理好”</p>
             </div>
           </div>
           <div class="flow-arrow">→</div>
@@ -225,12 +227,11 @@
             <div class="flow-card">
               <span class="flow-role role-supervisor">Supervisor</span>
               <h4>验收交付</h4>
-              <p>对照目标审查结果：通过 → 用一句话告诉你办好了；不通过 → 自动返工。</p>
+              <p>对照目标审查：通过 → 一句话告诉你办好了；不通过 → 自动返工。</p>
             </div>
           </div>
         </div>
 
-        <!-- 应用场景 -->
         <div class="scene-tabs reveal">
           <button class="scene-tab active" data-scene="dev">开发者</button>
           <button class="scene-tab" data-scene="office">日常办公</button>
@@ -240,94 +241,50 @@
         <div class="scene-panel active" id="scene-dev">
           <div class="scene-card reveal">
             <div class="scene-list">
-              <div class="scene-item">
-                <h4>🐞 修 Bug</h4>
-                <p>贴上报错信息，天启自己读代码、定位原因、修改并用命令运行验证。</p>
-              </div>
-              <div class="scene-item">
-                <h4>📦 读懂陌生项目</h4>
-                <p>“这个仓库的登录逻辑在哪？” 它 search / read 一路摸清，给你讲明白。</p>
-              </div>
-              <div class="scene-item">
-                <h4>✅ 跑通环境</h4>
-                <p>装依赖、改配置、跑测试，命令行的事一句话交给它。</p>
-              </div>
+              <div class="scene-item"><h4>🐞 修 Bug</h4><p>贴上报错信息，天启自己读代码、定位原因、修改并用命令运行验证。</p></div>
+              <div class="scene-item"><h4>📦 读懂陌生项目</h4><p>“这个仓库的登录逻辑在哪？” 它 search / read 一路摸清，给你讲明白。</p></div>
+              <div class="scene-item"><h4>✅ 跑通环境</h4><p>装依赖、改配置、跑测试，命令行的事一句话交给它。</p></div>
             </div>
-            <div class="scene-visual">
-              <div class="scene-tag-cloud">
-                <span>修 Bug</span><span>读代码</span><span>写测试</span><span>装依赖</span>
-                <span>改配置</span><span>跑脚本</span><span>代码审查</span><span>重构建议</span>
-              </div>
-            </div>
+            <div class="scene-visual"><div class="scene-tag-cloud"><span>修 Bug</span><span>读代码</span><span>写测试</span><span>装依赖</span><span>改配置</span><span>跑脚本</span><span>代码审查</span><span>重构建议</span></div></div>
           </div>
         </div>
 
         <div class="scene-panel" id="scene-office">
           <div class="scene-card reveal">
             <div class="scene-list">
-              <div class="scene-item">
-                <h4>📝 整理文件</h4>
-                <p>“把桌面文件按类型分类整理好”，建文件夹、挪文件，一次到位。</p>
-              </div>
-              <div class="scene-item">
-                <h4>📊 处理表格</h4>
-                <p>合并 Excel、清洗数据、生成汇总报告，重复劳动交给它。</p>
-              </div>
-              <div class="scene-item">
-                <h4>📄 批量生成</h4>
-                <p>按名单批量生成文档、批量重命名、批量替换内容。</p>
-              </div>
+              <div class="scene-item"><h4>📝 整理文件</h4><p>“把桌面文件按类型分类整理好”，建文件夹、挪文件，一次到位。</p></div>
+              <div class="scene-item"><h4>📊 处理表格</h4><p>合并 Excel、清洗数据、生成汇总报告，重复劳动交给它。</p></div>
+              <div class="scene-item"><h4>📄 批量生成</h4><p>按名单批量生成文档、批量重命名、批量替换内容。</p></div>
             </div>
-            <div class="scene-visual">
-              <div class="scene-tag-cloud">
-                <span>整理桌面</span><span>批量改名</span><span>合并表格</span><span>生成周报</span>
-                <span>写文案</span><span>做清单</span><span>翻译文档</span><span>压缩归档</span>
-              </div>
-            </div>
+            <div class="scene-visual"><div class="scene-tag-cloud"><span>整理桌面</span><span>批量改名</span><span>合并表格</span><span>生成周报</span><span>写文案</span><span>做清单</span><span>翻译文档</span><span>压缩归档</span></div></div>
           </div>
         </div>
 
         <div class="scene-panel" id="scene-auto">
           <div class="scene-card reveal">
             <div class="scene-list">
-              <div class="scene-item">
-                <h4>⚙️ 写自动化脚本</h4>
-                <p>描述你要的自动化效果，它写好脚本并运行验证，交付即用。</p>
-              </div>
-              <div class="scene-item">
-                <h4>🔁 重复任务一句话</h4>
-                <p>每次都要手动做的固定流程，说一句让它替你跑完。</p>
-              </div>
-              <div class="scene-item">
-                <h4>🧪 验收兜底</h4>
-                <p>Supervisor 帮你把关：脚本跑没跑通、结果对不对，不通过自动重做。</p>
-              </div>
+              <div class="scene-item"><h4>⚙️ 写自动化脚本</h4><p>描述你要的自动化效果，它写好脚本并运行验证，交付即用。</p></div>
+              <div class="scene-item"><h4>🔁 重复任务一句话</h4><p>每次都要手动做的固定流程，说一句让它替你跑完。</p></div>
+              <div class="scene-item"><h4>🧪 验收兜底</h4><p>Supervisor 帮你把关：脚本跑没跑通、结果对不对，不通过自动重做。</p></div>
             </div>
-            <div class="scene-visual">
-              <div class="scene-tag-cloud">
-                <span>数据处理</span><span>定时备份</span><span>爬取资料</span><span>格式转换</span>
-                <span>批量下载</span><span>系统清理</span><span>环境部署</span><span>日志分析</span>
-              </div>
-            </div>
+            <div class="scene-visual"><div class="scene-tag-cloud"><span>数据处理</span><span>定时备份</span><span>爬取资料</span><span>格式转换</span><span>批量下载</span><span>系统清理</span><span>环境部署</span><span>日志分析</span></div></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ===== 下载 ===== -->
+    <!-- ===== 05 · 软件下载 ===== -->
     <section class="section" id="download">
       <div class="container">
-        <div class="section-head reveal">
-          <span class="section-tag">软件下载</span>
-          <h2 class="section-title">下载天启，<span class="text-gradient">马上开工</span></h2>
-          <p class="section-desc">内测期间完全免费，自带 API Key 即可使用全部核心功能。</p>
+        <div class="sec-head reveal">
+          <div class="sec-no">05</div>
+          <p class="sec-meta">DOWNLOAD · 软件下载</p>
+          <h2 class="sec-title">下载天启，<em class="grad">马上开工</em></h2>
+          <p class="sec-desc">内测期间完全免费，自带 API Key 即可使用全部核心功能。</p>
         </div>
 
         <div class="download-grid">
           <div class="download-card featured reveal">
-            <div class="download-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-            </div>
             <h3>天启安装程序</h3>
             <p class="download-desc">推荐 · 一键安装，自动配置环境</p>
             <ul class="download-meta">
@@ -335,16 +292,10 @@
               <li>需要 Python 3.10+</li>
               <li>V1.0 内测版</li>
             </ul>
-            <a href="https://github.com/MimoCodeUltaspeed/tianqi/releases/latest/download/TianQi-Setup.exe" class="btn btn-primary btn-block" download>
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              下载安装程序
-            </a>
+            <a href="https://github.com/MimoCodeUltaspeed/tianqi/releases/latest/download/TianQi-Setup.exe" class="btn btn-solid btn-block" download>下载安装程序 ↓</a>
           </div>
 
           <div class="download-card reveal">
-            <div class="download-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-            </div>
             <h3>天启绿色便携版</h3>
             <p class="download-desc">免安装单文件，不写注册表</p>
             <ul class="download-meta">
@@ -352,37 +303,26 @@
               <li>双击「天启.exe」直接运行</li>
               <li>需已装 Python 3.10+</li>
             </ul>
-            <a href="https://github.com/MimoCodeUltaspeed/tianqi/releases/latest/download/TianQi.exe" class="btn btn-outline btn-block" download>
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              下载便携版
-            </a>
+            <a href="https://github.com/MimoCodeUltaspeed/tianqi/releases/latest/download/TianQi.exe" class="btn btn-ghost btn-block" download>下载便携版 ↓</a>
           </div>
         </div>
 
         <div class="download-steps reveal">
-          <div class="dl-step">
-            <span class="dl-step-num">1</span>
-            <p>下载并<b>解压全部文件</b>（不要只打开压缩包）</p>
-          </div>
-          <div class="dl-step">
-            <span class="dl-step-num">2</span>
-            <p>双击 <b>启动天启.bat</b>，弹出天启窗口</p>
-          </div>
-          <div class="dl-step">
-            <span class="dl-step-num">3</span>
-            <p>首次使用点 <b>API 接入</b>，绑定 MiMo 或任意 OpenAI 兼容接口</p>
-          </div>
+          <div class="dl-step"><span class="dl-step-num">1</span><p>下载<b>安装程序</b>（或便携版双击即用）</p></div>
+          <div class="dl-step"><span class="dl-step-num">2</span><p>打开天启，弹出<b>主窗口</b></p></div>
+          <div class="dl-step"><span class="dl-step-num">3</span><p>首次使用点 <b>API 接入</b>，绑定 MiMo 或任意 OpenAI 兼容接口</p></div>
         </div>
       </div>
     </section>
 
-    <!-- ===== 订阅价格 ===== -->
+    <!-- ===== 06 · 订阅价格 ===== -->
     <section class="section section-alt" id="pricing">
       <div class="container">
-        <div class="section-head reveal">
-          <span class="section-tag">订阅价格</span>
-          <h2 class="section-title">现在免费，<span class="text-gradient">订阅即将推出</span></h2>
-          <p class="section-desc">内测期间星火版永久免费，每月含 20AP 额度。流萤至无穷五档订阅均为预售早鸟价，额度每月刷新。</p>
+        <div class="sec-head reveal">
+          <div class="sec-no">06</div>
+          <p class="sec-meta">PRICING · 订阅价格</p>
+          <h2 class="sec-title">从一点星火，<em class="grad">到浩瀚无穷</em></h2>
+          <p class="sec-desc">内测期间星火版永久免费，每月含 20AP 额度。流萤至无穷五档订阅均为预售早鸟价，额度每月刷新。</p>
         </div>
 
         <div class="billing-toggle reveal">
@@ -403,7 +343,7 @@
               <span class="price-num" data-monthly="0" data-yearly="0">0</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#download" class="btn btn-outline btn-block">免费下载</a>
+            <a href="#download" class="btn btn-ghost btn-block">免费下载</a>
             <ul class="plan-features">
               <li class="quota">每月 20AP（20 亿 tokens）</li>
               <li>三角色多智能体完整架构</li>
@@ -421,7 +361,7 @@
               <span class="price-num" data-monthly="26.8" data-yearly="21.4">26.8</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-outline btn-block">立即订阅</a>
+            <a href="#cta" class="btn btn-ghost btn-block">立即订阅</a>
             <ul class="plan-features">
               <li class="quota">每月 60AP（60 亿 tokens）</li>
               <li>包含星火全部能力</li>
@@ -439,7 +379,7 @@
               <span class="price-num" data-monthly="86.5" data-yearly="69.2">86.5</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-outline btn-block">立即订阅</a>
+            <a href="#cta" class="btn btn-ghost btn-block">立即订阅</a>
             <ul class="plan-features">
               <li class="quota">每月 150AP（150 亿 tokens）</li>
               <li>包含流萤全部能力</li>
@@ -458,7 +398,7 @@
               <span class="price-num" data-monthly="158.6" data-yearly="126.9">158.6</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-primary btn-block">立即订阅</a>
+            <a href="#cta" class="btn btn-solid btn-block">立即订阅</a>
             <ul class="plan-features">
               <li class="quota">每月 300AP（300 亿 tokens）</li>
               <li>包含曜日全部能力</li>
@@ -476,7 +416,7 @@
               <span class="price-num" data-monthly="335.8" data-yearly="268.6">335.8</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-outline btn-block">联系咨询</a>
+            <a href="#cta" class="btn btn-ghost btn-block">联系咨询</a>
             <ul class="plan-features">
               <li class="quota">每月 750AP（750 亿 tokens）</li>
               <li>包含星河全部能力</li>
@@ -494,7 +434,7 @@
               <span class="price-num" data-monthly="528.8" data-yearly="423">528.8</span>
               <span class="price-period">/月</span>
             </div>
-            <a href="#cta" class="btn btn-outline btn-block">联系销售</a>
+            <a href="#cta" class="btn btn-ghost btn-block">联系销售</a>
             <ul class="plan-features">
               <li class="quota">每月 1200AP（1200 亿 tokens）</li>
               <li>包含寰宇全部能力</li>
@@ -509,73 +449,44 @@
       </div>
     </section>
 
-    <!-- ===== FAQ ===== -->
+    <!-- ===== 07 · 常见问题 ===== -->
     <section class="section" id="faq">
       <div class="container container-narrow">
-        <div class="section-head reveal">
-          <span class="section-tag">常见问题</span>
-          <h2 class="section-title">你想知道的，<span class="text-gradient">都在这里</span></h2>
+        <div class="sec-head reveal">
+          <div class="sec-no">07</div>
+          <p class="sec-meta">FAQ · 常见问题</p>
+          <h2 class="sec-title">你想知道的，<em class="grad">都在这里</em></h2>
         </div>
 
         <div class="faq-list">
           <div class="faq-item reveal">
-            <button class="faq-q">
-              天启和普通聊天 AI 有什么区别？
-              <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div class="faq-a">
-              <p>聊天 AI 只给建议，天启会<b>动手</b>：它能读写你电脑上的文件、执行命令、运行代码并验证结果。你说“帮我在桌面建一个记事本”，它会真的把文件建好，再由验收角色检查确认后向你汇报。</p>
-            </div>
+            <button class="faq-q">天启和普通聊天 AI 有什么区别？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="faq-a"><p>聊天 AI 只给建议，天启会<b>动手</b>：它能读写你电脑上的文件、执行命令、运行代码并验证结果。你说“帮我在桌面建一个记事本”，它会真的把文件建好，再由验收角色检查确认后向你汇报。</p></div>
           </div>
 
           <div class="faq-item reveal">
-            <button class="faq-q">
-              天启怎么收费？
-              <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div class="faq-a">
-              <p>内测期间<b>星火版（Free）完全免费</b>，可自带 API Key 直接使用；订阅上线后星火版每月含 20AP 额度。流萤、曜日、星河、寰宇、无穷五档正在预售早鸟价，每月额度从 60AP 到 1200AP（1AP = 1 亿 tokens）。</p>
-            </div>
+            <button class="faq-q">天启怎么收费？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="faq-a"><p>内测期间<b>星火版（Free）完全免费</b>，可自带 API Key 直接使用；订阅上线后星火版每月含 20AP 额度。流萤、曜日、星河、寰宇、无穷五档正在预售早鸟价，每月额度从 60AP 到 1200AP（1AP = 1 亿 tokens）。</p></div>
           </div>
 
           <div class="faq-item reveal">
-            <button class="faq-q">
-              怎么接入大模型？
-              <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div class="faq-a">
-              <p>首次打开会自动弹出「API 接入」窗口（之后可从左侧随时进入）。两种方式任选：<b>小米 / MiMo</b>：直接使用本机已登录的 MiMo 账号；<b>外部 OpenAI 兼容</b>：填写接口地址、模型名和 Key，DeepSeek、通义千问、智谱 GLM 等均可。</p>
-            </div>
+            <button class="faq-q">怎么接入大模型？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="faq-a"><p>首次打开会自动弹出「API 接入」窗口（之后可从左侧随时进入）。两种方式任选：<b>小米 / MiMo</b>：直接使用本机已登录的 MiMo 账号；<b>外部 OpenAI 兼容</b>：填写接口地址、模型名和 Key，DeepSeek、通义千问、智谱 GLM 等均可。</p></div>
           </div>
 
           <div class="faq-item reveal">
-            <button class="faq-q">
-              我的 API Key 安全吗？
-              <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div class="faq-a">
-              <p>Key <b>只保存在你自己的电脑上</b>，全程不上传云端。请勿把 Key 发到聊天群；如不慎泄露，请立即到服务商网站作废并更换。</p>
-            </div>
+            <button class="faq-q">我的 API Key 安全吗？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="faq-a"><p>Key <b>只保存在你自己的电脑上</b>，全程不上传云端。请勿把 Key 发到聊天群；如不慎泄露，请立即到服务商网站作废并更换。</p></div>
           </div>
 
           <div class="faq-item reveal">
-            <button class="faq-q">
-              对电脑有什么要求？
-              <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div class="faq-a">
-              <p>Windows 10 / 11 系统，已安装 <b>Python 3.10 或以上</b>。下载压缩包后<b>全部解压</b>到一个文件夹，双击「启动天启.bat」即可打开天启窗口，无需记任何命令。</p>
-            </div>
+            <button class="faq-q">对电脑有什么要求？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="faq-a"><p>Windows 10 / 11 系统，已安装 <b>Python 3.10 或以上</b>。下载后双击「天启.exe」即可打开天启窗口，无需记任何命令。</p></div>
           </div>
 
           <div class="faq-item reveal">
-            <button class="faq-q">
-              任务失败了怎么办？
-              <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div class="faq-a">
-              <p>验收者会指出未完成的具体原因，天启自动带着反馈<b>重新规划并返工</b>，最多两轮。仍失败时会在窗口中如实说明原因，绝不虚构“已完成”的结果。你还可以打开左侧「自迭代」，让它把这次教训记下来，下次不再踩坑。</p>
-            </div>
+            <button class="faq-q">任务失败了怎么办？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="faq-a"><p>验收者会指出未完成的具体原因，天启自动带着反馈<b>重新规划并返工</b>，最多两轮。仍失败时会如实说明原因，绝不虚构“已完成”的结果。你还可以打开左侧「自迭代」，让它把这次教训记下来，下次不再踩坑。</p></div>
           </div>
         </div>
       </div>
@@ -585,12 +496,12 @@
     <section class="section cta-section" id="cta">
       <div class="container">
         <div class="cta-card reveal">
-          <div class="cta-glow"></div>
-          <h2>今天就把重复劳动，<span class="text-gradient">交给天启</span></h2>
-          <p>免费下载，双击启动，一句话让它开工。</p>
+          <p class="cta-en">THE UNIVERSE DOES NOT ACCEPT HALF-DONE ORDER</p>
+          <h2>让智能，<em class="grad">浩瀚起来</em></h2>
+          <p class="cta-sub">免费下载，双击启动，一句话开工。</p>
           <div class="cta-actions">
-            <a href="#download" class="btn btn-primary btn-lg">免费下载天启</a>
-            <a href="#pricing" class="btn btn-outline-light btn-lg">查看订阅价格</a>
+            <a href="#download" class="btn btn-solid btn-lg">免费下载天启 →</a>
+            <a href="#pricing" class="btn btn-ghost btn-lg">查看订阅价格</a>
           </div>
           <p class="cta-note">Windows 桌面端 · 需 Python 3.10+ · 密钥本地存储</p>
         </div>
@@ -603,11 +514,11 @@
     <div class="container">
       <div class="footer-grid">
         <div class="footer-brand">
-          <a href="#" class="logo">
+          <a href="#top" class="logo">
             <span class="logo-icon">天</span>
-            <span class="logo-text">天启<span class="logo-accent">Agent</span></span>
+            <span class="logo-text">天启<em>TianQi</em></span>
           </a>
-          <p>会自己动手干活的 AI 桌面智能体。<br/>规划 · 执行 · 验收，一条龙交付。</p>
+          <p>你好，我是天启。<br />会自己动手干活的 AI 桌面智能体。</p>
         </div>
 
         <div class="footer-col">
@@ -620,18 +531,9 @@
 
         <div class="footer-col">
           <h4>资源</h4>
-          <a href="#">帮助中心</a>
-          <a href="#">使用教程</a>
-          <a href="#">更新日志</a>
-          <a href="#">博客</a>
-        </div>
-
-        <div class="footer-col">
-          <h4>公司</h4>
-          <a href="#">关于我们</a>
-          <a href="#">加入我们</a>
-          <a href="#">联系方式</a>
-          <a href="#">媒体资料</a>
+          <a href="https://github.com/MimoCodeUltaspeed/tianqi/releases/latest">更新日志</a>
+          <a href="https://github.com/MimoCodeUltaspeed/tianqi">GitHub 仓库</a>
+          <a href="#faq">常见问题</a>
         </div>
 
         <div class="footer-col">
@@ -643,13 +545,8 @@
       </div>
 
       <div class="footer-bottom">
-        <p>© 2026 天启 · 本页面为产品官网演示内容</p>
-        <div class="footer-social">
-          <a href="#" aria-label="微信">微信</a>
-          <a href="#" aria-label="微博">微博</a>
-          <a href="#" aria-label="GitHub">GitHub</a>
-          <a href="#" aria-label="X">X</a>
-        </div>
+        <p>© 2026 天启 TianQi · 由 GitHub Pages 驱动</p>
+        <p class="footer-en">TIANQI · FROM A SPARK TO THE INFINITE</p>
       </div>
     </div>
   </footer>
