@@ -21,17 +21,24 @@
  *   /api/admin/*              管理 API（请求头 X-Admin-Key）
  */
 
-const AP = 100000000; // 1 AP = 1 亿 tokens
+const AP = 100000; // 1 AP = 10 万 tokens（对齐真实模型成本：零售约 ¥3~4.5/百万 tokens）
 const PERIOD_MS = 30 * 24 * 60 * 60 * 1000; // 额度周期：30 天自动刷新
 
 const PLANS = {
   spark: { id: 'spark', name: '星火', en: 'Free', ap: 20, price: '0' },
   firefly: { id: 'firefly', name: '流萤', en: 'Firefly', ap: 60, price: '26.8' },
-  sun: { id: 'sun', name: '曜日', en: 'Sun', ap: 150, price: '86.5' },
-  galaxy: { id: 'galaxy', name: '星河', en: 'Galaxy', ap: 300, price: '158.6' },
-  universe: { id: 'universe', name: '寰宇', en: 'Universe', ap: 750, price: '335.8' },
-  infinite: { id: 'infinite', name: '无穷', en: 'Infinite', ap: 1200, price: '528.8' },
+  sun: { id: 'sun', name: '曜日', en: 'Sun', ap: 200, price: '86.5' },
+  galaxy: { id: 'galaxy', name: '星河', en: 'Galaxy', ap: 400, price: '158.6' },
+  universe: { id: 'universe', name: '寰宇', en: 'Universe', ap: 1000, price: '335.8' },
+  infinite: { id: 'infinite', name: '无穷', en: 'Infinite', ap: 1800, price: '528.8' },
 };
+
+/* AP → 人类可读 token 数（1AP = 10 万 tokens） */
+function apToTokens(ap) {
+  const t = ap * AP;
+  if (t >= 100000000) return (t / 100000000).toFixed(t % 100000000 === 0 ? 0 : 1) + ' 亿';
+  return (t / 10000).toLocaleString('en-US') + ' 万';
+}
 
 /* ---------- 基础工具 ---------- */
 
@@ -221,7 +228,7 @@ function pageSubscribe(env, settings) {
   const rows = Object.values(PLANS).map((p) =>
     '<tr><td style="color:var(--tx);font-weight:700">' + p.name + ' ' + (p.id === 'spark' ? '<span class="tag" style="border-color:rgba(52,211,153,.4);color:#57e0ae">Free</span>' : '') + '</td>' +
     '<td class="mono">¥' + p.price + '/月</td>' +
-    '<td class="mono">' + p.ap + 'AP <span class="note">(' + p.ap + ' 亿 tokens)</span></td>' +
+    '<td class="mono">' + p.ap + 'AP <span class="note">(' + apToTokens(p.ap) + ' tokens)</span></td>' +
     '</tr>'
   ).join('');
 
@@ -236,7 +243,7 @@ function pageSubscribe(env, settings) {
     '<section class="sect">' +
     '<div class="card"><h2 class="st">套餐一览</h2>' +
     '<table><tr><th>套餐</th><th>价格</th><th>每月额度</th></tr>' + rows + '</table>' +
-    '<p class="note" style="margin-top:14px">* 1AP = 100,000,000 tokens（1 亿 tokens），额度每 30 天自动刷新</p></div>' +
+    '<p class="note" style="margin-top:14px">* 1AP = 100,000 tokens（10 万 tokens），额度每 30 天自动刷新</p></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">订阅四步走</h2>' +
     '<div class="grid3">' +
     '<div class="card"><p class="k">01</p><p>扫码支付对应档位金额</p></div>' +
@@ -320,7 +327,7 @@ function pageStatus() {
     'var d=x.j, pct=Math.min(100,Math.round(d.used/d.quota*100));' +
     'out.innerHTML="<p>套餐：<b>"+d.plan_name+"</b>（"+d.plan_en+"）· 状态：<b class="+(d.status==="active"?"ok>正常":"bad>已停用")+"</b></p>"+' +
     '"<div class=bar><i style=width:"+pct+"%></i></div>"+' +
-    '"<p class=note>本月已用 "+(d.used/100000000).toFixed(3)+"AP / 共 "+d.quota_ap+"AP（"+pct+"%）</p>"+' +
+    '"<p class=note>本月已用 "+(d.used/100000).toFixed(3)+"AP / 共 "+d.quota_ap+"AP（"+pct+"%）</p>"+' +
     '"<p class=note>额度刷新："+new Date(d.resets_at).toLocaleString()+"</p>";' +
     '});' +
     '});' +
@@ -358,7 +365,7 @@ function pageDocs(request) {
     '    "messages": [{"role": "user", "content": "你好"}]\n' +
     '  }\'' +
     '</div>' +
-    '<p class="note" style="margin-top:10px">额度规则：1AP = 1 亿 tokens；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。</p>' +
+    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。</p>' +
     '</div>' +
     '</section></div>' +
     '<script>fetch("/v1/models").then(function(r){return r.json()}).then(function(j){' +
@@ -403,7 +410,7 @@ function pageAdmin() {
     '<div id="clist" style="margin-top:16px"></div>' +
     '</div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">设置（客服联系方式 / 收款码）</h2>' +
-    '<label>客服联系方式（将展示在订阅页）</label><input id="scontact" placeholder="如 微信 tianqi-kefu 或 邮箱 kefu@tianqiagent.xin">' +
+    '<label>客服联系方式（将展示在订阅页）</label><input id="scontact" placeholder="如 微信 tianqi-kefu 或 邮箱 kefu@tianqi-agent.com">' +
     '<label>微信收款码图片地址（可选）</label><input id="swechat" placeholder="https://.../wechat-qr.png">' +
     '<label>支付宝收款码图片地址（可选）</label><input id="salipay" placeholder="https://.../alipay-qr.png">' +
     '<button class="btn btn-s" id="ssave" style="margin-top:16px;padding:.7em 1.8em">保存设置</button>' +
@@ -414,7 +421,7 @@ function pageAdmin() {
     'var AK=localStorage.getItem("tq_admin_key")||"";' +
     'function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"content-type":"application/json","x-admin-key":AK},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})}' +
     'function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}' +
-    'function fmtAp(n){return (n/100000000).toFixed(3)+"AP"}' +
+    'function fmtAp(n){return (n/100000).toFixed(3)+"AP"}' +
     'function ts(t){return t?new Date(t).toLocaleString():"-"}' +
     'document.getElementById("abtn").addEventListener("click",function(){' +
     'AK=document.getElementById("akey").value.trim();' +

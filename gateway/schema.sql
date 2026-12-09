@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS codes (
 CREATE TABLE IF NOT EXISTS keys (
   key          TEXT PRIMARY KEY,  -- sk-tq-xxxx
   plan         TEXT NOT NULL,
-  quota_month  INTEGER NOT NULL, -- 每周期额度（token 数，1AP = 1亿）
+  quota_month  INTEGER NOT NULL, -- 每周期额度（token 数，1AP = 10万）
   used         INTEGER DEFAULT 0,
   period_start INTEGER NOT NULL, -- 30 天一轮自动刷新
   created_at   INTEGER,
