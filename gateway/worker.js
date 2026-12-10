@@ -40,6 +40,23 @@ function apToTokens(ap) {
   return (t / 10000).toLocaleString('en-US') + ' 万';
 }
 
+/* ---------- 套餐 → 模型通道白名单 ----------
+ * 与官网套餐文案对应：星火/流萤=标准通道，曜日=+优先，星河及以上=+旗舰
+ * 渠道(channels.tier)决定模型属于哪档通道，网关按 Key 套餐硬性拦截 */
+const TIER_NAMES = { standard: '标准', priority: '优先', flagship: '旗舰' };
+const TIER_UNLOCK = { priority: '曜日', flagship: '星河' }; // 解锁该通道的最低套餐
+const PLAN_TIERS = {
+  spark: ['standard'],
+  firefly: ['standard'],
+  sun: ['standard', 'priority'],
+  galaxy: ['standard', 'priority', 'flagship'],
+  universe: ['standard', 'priority', 'flagship'],
+  infinite: ['standard', 'priority', 'flagship'],
+};
+function planTiers(planId) {
+  return PLAN_TIERS[planId] || ['standard', 'priority', 'flagship'];
+}
+
 /* ---------- 基础工具 ---------- */
 
 const CORS = {
@@ -111,9 +128,16 @@ async function ensureInit(env) {
       "CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, plan TEXT NOT NULL, quota_month INTEGER NOT NULL, used INTEGER DEFAULT 0, period_start INTEGER NOT NULL, created_at INTEGER, status TEXT DEFAULT 'active', note TEXT DEFAULT '')"
     ),
     db.prepare(
-      'CREATE TABLE IF NOT EXISTS channels (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, base_url TEXT, api_key TEXT, models TEXT, enabled INTEGER DEFAULT 1)'
+      "CREATE TABLE IF NOT EXISTS channels (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, base_url TEXT, api_key TEXT, models TEXT, tier TEXT DEFAULT 'standard', enabled INTEGER DEFAULT 1)"
     ),
   ]);
+  /* 兼容旧库：channels 缺 tier 列时自动补上 */
+  try {
+    const cols = await db.prepare('PRAGMA table_info(channels)').all();
+    if (!(cols.results || []).some((c) => c.name === 'tier')) {
+      await db.prepare("ALTER TABLE channels ADD COLUMN tier TEXT DEFAULT 'standard'").run();
+    }
+  } catch {}
   __inited = true;
 }
 
@@ -365,7 +389,7 @@ function pageDocs(request) {
     '    "messages": [{"role": "user", "content": "你好"}]\n' +
     '  }\'' +
     '</div>' +
-    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。</p>' +
+    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
     '</div>' +
     '</section></div>' +
     '<script>fetch("/v1/models").then(function(r){return r.json()}).then(function(j){' +
@@ -398,6 +422,11 @@ function pageAdmin() {
     '<div><label>上游 API Key</label><input id="ckey" placeholder="sk-..." type="password"></div>' +
     '</div>' +
     '<label>模型名（逗号分隔，OpenAI 兼容命名）</label><input id="cmodels" placeholder="deepseek-chat, deepseek-reasoner">' +
+    '<label>模型通道（决定哪些套餐可用）</label><select id="ctier">' +
+    '<option value="standard">标准通道（星火 / 流萤起可用）</option>' +
+    '<option value="priority">优先通道（曜日起可用）</option>' +
+    '<option value="flagship">旗舰通道（星河起可用）</option>' +
+    '</select>' +
     '<button class="btn btn-s" id="cadd" style="margin-top:16px;padding:.7em 1.8em">添加渠道</button>' +
     '</div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">生成兑换码</h2>' +
@@ -445,15 +474,16 @@ function pageAdmin() {
     'loadChannels();loadCodes();loadKeys();loadSettings();' +
     '}' +
     'function loadChannels(){api("/api/admin/channels").then(function(x){' +
-    'if(x.s!==200)return;var h="<table><tr><th>渠道</th><th>Base URL</th><th>模型</th><th>状态</th><th></th></tr>";' +
-    'x.j.channels.forEach(function(c){h+="<tr><td>"+esc(c.name)+"</td><td class=mono>"+esc(c.base_url)+"</td><td>"+esc(JSON.parse(c.models).join(", "))+"</td><td>"+(c.enabled?"<span class=ok>启用</span>":"<span class=bad>停用</span>")+"</td><td><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=tog("+c.id+")>"+(c.enabled?"停用":"启用")+"</button></td></tr>"});' +
+    'if(x.s!==200)return;var h="<table><tr><th>渠道</th><th>通道</th><th>Base URL</th><th>模型</th><th>状态</th><th></th></tr>";' +
+    'var TN={standard:"标准",priority:"优先",flagship:"旗舰"};' +
+    'x.j.channels.forEach(function(c){var t=c.tier||"standard";h+="<tr><td>"+esc(c.name)+"</td><td>"+(TN[t]||t)+"</td><td class=mono>"+esc(c.base_url)+"</td><td>"+esc(JSON.parse(c.models).join(", "))+"</td><td>"+(c.enabled?"<span class=ok>启用</span>":"<span class=bad>停用</span>")+"</td><td><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=tog("+c.id+")>"+(c.enabled?"停用":"启用")+"</button></td></tr>"});' +
     'document.getElementById("chlist").innerHTML=h+"</table>";' +
     '});}' +
     'window.tog=function(id){api("/api/admin/channel-toggle",{method:"POST",body:{id:id}}).then(loadChannels)};' +
     'document.getElementById("cadd").addEventListener("click",function(){' +
-    'var name=document.getElementById("cname").value.trim(),base=document.getElementById("curl").value.trim().replace(/\\/$/,""),key=document.getElementById("ckey").value.trim(),models=document.getElementById("cmodels").value.split(",").map(function(s){return s.trim()}).filter(Boolean);' +
+    'var name=document.getElementById("cname").value.trim(),base=document.getElementById("curl").value.trim().replace(/\\/$/,""),key=document.getElementById("ckey").value.trim(),models=document.getElementById("cmodels").value.split(",").map(function(s){return s.trim()}).filter(Boolean),tier=document.getElementById("ctier").value;' +
     'if(!name||!base||!key||!models.length){alert("请完整填写渠道信息");return}' +
-    'api("/api/admin/channels",{method:"POST",body:{name:name,baseUrl:base,apiKey:key,models:models}}).then(function(x){if(x.s===200){loadChannels();alert("渠道已添加")}else{alert(x.j&&x.j.error?x.j.error.message:"添加失败")}});' +
+    'api("/api/admin/channels",{method:"POST",body:{name:name,baseUrl:base,apiKey:key,models:models,tier:tier}}).then(function(x){if(x.s===200){loadChannels();alert("渠道已添加")}else{alert(x.j&&x.j.error?x.j.error.message:"添加失败")}});' +
     '});' +
     'document.getElementById("gbtn").addEventListener("click",function(){' +
     'var plan=document.getElementById("gplan").value,count=parseInt(document.getElementById("gcount").value,10)||1;' +
@@ -547,26 +577,52 @@ async function apiStatus(request, env) {
 
 /* ---------- OpenAI 兼容 ---------- */
 
-async function apiModels(env) {
-  const chans = (await env.DB.prepare('SELECT models FROM channels WHERE enabled=1').all()).results;
-  const set = new Set();
+async function apiModels(env, request) {
+  const chans = (await env.DB.prepare('SELECT models, tier FROM channels WHERE enabled=1').all()).results;
+  /* 带 Key 请求按套餐过滤通道；无 Key（文档页预览）返回全部模型 */
+  let tiers = null;
+  const auth = (request && request.headers.get('authorization')) || '';
+  const authKey = auth.replace(/^Bearer\s+/i, '').trim();
+  if (authKey) {
+    const krow = await env.DB.prepare('SELECT plan FROM keys WHERE key=?').bind(authKey).first();
+    if (krow) tiers = planTiers(krow.plan);
+  }
+  const map = new Map();
   for (const c of chans) {
-    try { JSON.parse(c.models || '[]').forEach((m) => set.add(m)); } catch {}
+    const tier = c.tier || 'standard';
+    if (tiers && !tiers.includes(tier)) continue;
+    try {
+      JSON.parse(c.models || '[]').forEach((m) => { if (!map.has(m)) map.set(m, tier); });
+    } catch {}
   }
   return R(200, {
     object: 'list',
-    data: [...set].map((id) => ({ id, object: 'model', created: 0, owned_by: 'tianqi' })),
+    data: [...map].map(([id, tier]) => ({ id, object: 'model', created: 0, owned_by: tier })),
   });
 }
 
-async function pickChannel(env, model) {
+async function pickChannel(env, model, tiers) {
   const chans = (await env.DB.prepare('SELECT * FROM channels WHERE enabled=1').all()).results;
   if (!chans.length) return { error: '网关尚未配置上游模型渠道，请联系管理员（管理后台 → 上游渠道）' };
-  if (!model) return { channel: chans[0], all: chans };
-  for (const c of chans) {
+  const ok = tiers ? chans.filter((c) => tiers.includes(c.tier || 'standard')) : chans;
+  if (!ok.length) return { error: '当前套餐没有可用的模型通道，请联系管理员' };
+  if (!model) return { channel: ok[0], all: ok };
+  for (const c of ok) {
     try {
-      if (JSON.parse(c.models || '[]').includes(model)) return { channel: c, all: chans };
+      if (JSON.parse(c.models || '[]').includes(model)) return { channel: c, all: ok };
     } catch {}
+  }
+  /* 模型存在但所在通道未被当前套餐解锁 → 明确提示升级方向 */
+  const locked = chans.find((c) => {
+    if (tiers && tiers.includes(c.tier || 'standard')) return false;
+    try { return JSON.parse(c.models || '[]').includes(model); } catch { return false; }
+  });
+  if (locked) {
+    const tier = locked.tier || 'standard';
+    return {
+      locked: true,
+      error: '模型 ' + model + ' 属于「' + (TIER_NAMES[tier] || tier) + '」通道，当前套餐未解锁（升级到' + (TIER_UNLOCK[tier] || '更高') + '套餐及以上可用）',
+    };
   }
   return { error: '模型 ' + model + ' 不存在，可用模型见 /v1/models' };
 }
@@ -599,8 +655,8 @@ async function apiChat(request, env, ctx) {
     return errR(400, 'messages 不能为空', 'invalid_request_error');
   }
 
-  const picked = await pickChannel(env, body.model);
-  if (picked.error) return errR(400, picked.error, 'invalid_request_error');
+  const picked = await pickChannel(env, body.model, planTiers(row.plan));
+  if (picked.error) return errR(picked.locked ? 403 : 400, picked.error, picked.locked ? 'tier_locked' : 'invalid_request_error');
   const channel = picked.channel;
   const model = body.model || (() => { try { return JSON.parse(channel.models)[0]; } catch { return 'gpt-3.5-turbo'; } })();
 
@@ -734,7 +790,7 @@ async function handleAdmin(request, env, path) {
 
   if (path === '/api/admin/channels') {
     if (request.method === 'GET') {
-      const rows = (await env.DB.prepare('SELECT id, name, base_url, models, enabled FROM channels ORDER BY id').all()).results;
+      const rows = (await env.DB.prepare('SELECT id, name, base_url, models, tier, enabled FROM channels ORDER BY id').all()).results;
       return R(200, { channels: rows });
     }
     if (request.method === 'POST') {
@@ -744,10 +800,11 @@ async function handleAdmin(request, env, path) {
       const baseUrl = String(body.baseUrl || '').trim().replace(/\/+$/, '');
       const apiKey = String(body.apiKey || '').trim();
       const models = Array.isArray(body.models) ? body.models.map(String).filter(Boolean) : [];
+      const tier = ['standard', 'priority', 'flagship'].includes(body.tier) ? body.tier : 'standard';
       if (!name || !baseUrl || !apiKey || !models.length) return errR(400, 'name / baseUrl / apiKey / models 均不能为空');
       if (!/^https?:\/\//.test(baseUrl)) return errR(400, 'baseUrl 必须以 http(s):// 开头');
-      await env.DB.prepare('INSERT INTO channels (name, base_url, api_key, models, enabled) VALUES (?,?,?,?,1)')
-        .bind(name, baseUrl, apiKey, JSON.stringify(models)).run();
+      await env.DB.prepare('INSERT INTO channels (name, base_url, api_key, models, tier, enabled) VALUES (?,?,?,?,?,1)')
+        .bind(name, baseUrl, apiKey, JSON.stringify(models), tier).run();
       return R(200, { ok: true });
     }
   }
@@ -840,7 +897,7 @@ export default {
       if (path.startsWith('/api/admin/')) return handleAdmin(request, env, path);
 
       /* OpenAI 兼容 */
-      if (path === '/v1/models' && method === 'GET') return apiModels(env);
+      if (path === '/v1/models' && method === 'GET') return apiModels(env, request);
       if (path === '/v1/chat/completions' && method === 'POST') return apiChat(request, env, ctx);
 
       return errR(404, '接口不存在：' + method + ' ' + path, 'not_found');

@@ -38,5 +38,7 @@ CREATE TABLE IF NOT EXISTS channels (
   base_url TEXT,                 -- 如 https://api.deepseek.com/v1
   api_key  TEXT,
   models   TEXT,                 -- JSON 数组，如 ["deepseek-chat"]
+  tier     TEXT DEFAULT 'standard', -- 模型通道：standard/priority/flagship
+                               --   standard = 星火/流萤可用，priority = 曜日起，flagship = 星河起
   enabled  INTEGER DEFAULT 1
 );
