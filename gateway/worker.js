@@ -130,6 +130,9 @@ async function ensureInit(env) {
     db.prepare(
       "CREATE TABLE IF NOT EXISTS channels (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, base_url TEXT, api_key TEXT, models TEXT, tier TEXT DEFAULT 'standard', enabled INTEGER DEFAULT 1)"
     ),
+    db.prepare(
+      "CREATE TABLE IF NOT EXISTS orders (order_no TEXT PRIMARY KEY, plan TEXT NOT NULL, price TEXT DEFAULT '', contact TEXT DEFAULT '', note TEXT DEFAULT '', status TEXT DEFAULT 'pending', created_at INTEGER, done_at INTEGER, key TEXT DEFAULT '')"
+    ),
   ]);
   /* 兼容旧库：channels 缺 tier 列时自动补上 */
   try {
@@ -159,6 +162,7 @@ function layout(title, active, body) {
   const nav = [
     ['/', '首页', 'home'],
     ['/subscribe', '订阅', 'subscribe'],
+    ['/order', '下单', 'order'],
     ['/redeem', '兑换', 'redeem'],
     ['/status', '额度', 'status'],
     ['/docs', '文档', 'docs'],
@@ -271,9 +275,9 @@ function pageSubscribe(env, settings) {
     '<div class="card" style="margin-top:16px"><h2 class="st">订阅四步走</h2>' +
     '<div class="grid3">' +
     '<div class="card"><p class="k">01</p><p>扫码支付对应档位金额</p></div>' +
-    '<div class="card"><p class="k">02</p><p>附付款截图联系客服，获取兑换码</p></div>' +
-    '<div class="card"><p class="k">03</p><p>在本站「兑换」页输入兑换码，获得 API Key</p></div>' +
-    '<div class="card"><p class="k">04</p><p>天启软件「API 接入」填入本站地址与 Key，见「文档」</p></div>' +
+    '<div class="card"><p class="k">02</p><p>到「下单」页提交订单（选套餐 + 联系方式）</p></div>' +
+    '<div class="card"><p class="k">03</p><p>管理员确认收款，系统<b>自动发 Key</b></p></div>' +
+    '<div class="card"><p class="k">04</p><p>凭订单号在「下单」页领取 Key，填入天启软件即用</p></div>' +
     '</div></div>' +
     '<div class="card" style="margin-top:16px;text-align:center"><h2 class="st">扫码支付</h2>' +
     '<div style="display:flex;gap:26px;justify-content:center;flex-wrap:wrap">' +
@@ -281,6 +285,7 @@ function pageSubscribe(env, settings) {
     '<div class="qrcol">' + alipay + '<p class="note" style="margin-top:10px">支付宝</p></div>' +
     '</div>' +
     (settings.contact ? '<p class="note" style="margin-top:18px">客服联系：' + settings.contact + '</p>' : '<p class="note" style="margin-top:18px">客服联系方式即将公布</p>') +
+    '<p style="margin-top:18px"><a class="btn btn-s btn-lg" href="/order">去下单页提交订单 →</a></p>' +
     '<style>.qrbox{width:160px;height:160px;border:1px dashed rgba(255,255,255,.22);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--t3);font-size:.85rem}.qrcol{display:flex;flex-direction:column;align-items:center}.qrcol img{width:160px;height:160px;border-radius:10px;border:1px solid var(--bd)}</style>' +
     '</div></section></div>'
   );
@@ -321,6 +326,77 @@ function pageRedeem() {
     'var t=document.createElement("textarea");t.value=d.key;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(e){}t.remove();this.innerText="已复制 ✓";' +
     '});' +
     '});' +
+    '});' +
+    '</script>'
+  );
+}
+
+function pageOrder(env, settings) {
+  const paidPlans = Object.values(PLANS)
+    .filter((p) => p.id !== 'spark')
+    .map((p) => '<option value="' + p.id + '">' + p.name + ' · ¥' + p.price + '/月 · ' + p.ap + 'AP（' + apToTokens(p.ap) + '）</option>')
+    .join('');
+  const wechat = settings.wechatQr ? '<img src="' + settings.wechatQr + '" alt="微信收款码">' : '<div class="qrbox">微信收款码<small>管理员后台上传后显示</small></div>';
+  const alipay = settings.alipayQr ? '<img src="' + settings.alipayQr + '" alt="支付宝收款码">' : '<div class="qrbox">支付宝收款码<small>管理员后台上传后显示</small></div>';
+
+  return layout('下单', 'order',
+    '<div class="wrap"><section class="hero">' +
+    '<p class="k">ORDER</p>' +
+    '<h1>下单 · <span class="grad">自动发 Key</span></h1>' +
+    '<p class="note" style="margin-top:12px">扫码支付 → 提交订单 → 管理员确认 → 自动发 Key → 凭订单号随时找回</p>' +
+    '</section>' +
+    '<section class="sect grid2" style="align-items:start">' +
+    '<div class="card"><h2 class="st">① 提交订单</h2>' +
+    '<label>套餐</label><select id="oplan">' + paidPlans + '</select>' +
+    '<div style="display:flex;gap:20px;justify-content:center;margin-top:18px;flex-wrap:wrap">' +
+    '<div class="qrcol">' + wechat + '<p class="note" style="margin-top:8px">微信支付</p></div>' +
+    '<div class="qrcol">' + alipay + '<p class="note" style="margin-top:8px">支付宝</p></div>' +
+    '</div>' +
+    '<label>你的联系方式（微信 / QQ / 邮箱，用于对账）</label><input id="ocontact" placeholder="如 wxid_xxx 或 you@qq.com">' +
+    '<label>备注（可选：付款金额、留言）</label><input id="onote" placeholder="如 已付 26.8">' +
+    '<button class="btn btn-s btn-lg" id="obtn" style="width:100%;margin-top:18px">我已扫码付款，提交订单</button>' +
+    '<div id="oout" style="margin-top:16px"></div>' +
+    '</div>' +
+    '<div class="card"><h2 class="st">② 订单找回 / 领 Key</h2>' +
+    '<label>订单号（形如 TQO-XXXXX-XXXXX）</label><input id="olno" placeholder="TQO-XXXXX-XXXXX" autocomplete="off">' +
+    '<button class="btn btn-s btn-lg" id="lbtn" style="width:100%;margin-top:18px">查询订单 / 领取 Key</button>' +
+    '<div id="lout" style="margin-top:16px"></div>' +
+    '<p class="note" style="margin-top:16px">管理员确认收款后这里直接显示 API Key；也可用 <a href="/redeem" style="text-decoration:underline">兑换码</a> 兑换。天启软件接入见 <a href="/docs" style="text-decoration:underline">文档</a>。</p>' +
+    '</div></section></div>' +
+    '<style>.qrbox{width:150px;height:150px;border:1px dashed rgba(255,255,255,.22);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--t3);font-size:.82rem;text-align:center;padding:8px}.qrcol img{width:150px;height:150px;border-radius:10px;border:1px solid var(--bd)}</style>' +
+    '<script>' +
+    'function $(id){return document.getElementById(id)}' +
+    'function copyTxt(t,btn){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove();if(btn){btn.innerText="已复制 ✓"}}' +
+    '$("obtn").addEventListener("click",function(){' +
+    'var plan=$("oplan").value,contact=$("ocontact").value.trim(),note=$("onote").value.trim(),out=$("oout");' +
+    'if(!contact){out.innerHTML="<p class=warn>请填联系方式（对账用）</p>";return}' +
+    'out.innerHTML="<p class=note>提交中…</p>";' +
+    'fetch("/api/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({plan:plan,contact:contact,note:note})})' +
+    '.then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})' +
+    '.then(function(x){' +
+    'if(x.s!==200){out.innerHTML="<p class=bad>✕ "+(x.j&&x.j.error?x.j.error.message:"提交失败")+"</p>";return}' +
+    'var d=x.j;' +
+    'out.innerHTML="<p class=k style=letter-spacing:.2em>ORDER CREATED · 订单已创建</p>"+' +
+    '"<div class=pre>订单号："+d.order_no+"</div>"+' +
+    '"<button class=btn id=ocopy style=margin-top:12px;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:.6em 1.8em>复制订单号</button>"+' +
+    '"<p class=note style=margin-top:12px>请保存好订单号！管理员确认收款后，用它在右侧查询并领取 API Key。</p>";' +
+    '$("ocopy").addEventListener("click",function(){copyTxt(d.order_no,this)});' +
+    '}).catch(function(){out.innerHTML="<p class=bad>网络错误，请重试</p>"});' +
+    '});' +
+    '$("lbtn").addEventListener("click",function(){' +
+    'var no=$("olno").value.trim().toUpperCase(),out=$("lout");' +
+    'if(!no){out.innerHTML="<p class=warn>请输入订单号</p>";return}' +
+    'out.innerHTML="<p class=note>查询中…</p>";' +
+    'fetch("/api/order?no="+encodeURIComponent(no))' +
+    '.then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})' +
+    '.then(function(x){' +
+    'if(x.s!==200){out.innerHTML="<p class=bad>✕ "+(x.j&&x.j.error?x.j.error.message:"查询失败")+"</p>";return}' +
+    'var d=x.j,stTxt=d.status==="pending"?"<b class=warn>待管理员确认</b>":d.status==="paid"?"<b class=ok>已确认 · 已发 Key</b>":"<b class=bad>已拒绝（请联系客服）</b>";' +
+    'var h="<p>套餐：<b>"+d.plan_name+"</b> · 金额：¥"+d.price+"</p><p>状态："+stTxt+"</p><p class=note>提交时间："+new Date(d.created_at).toLocaleString()+"</p>";' +
+    'if(d.status==="paid"&&d.key){h+="<div class=pre>"+d.key+"</div><button class=btn id=kcopy style=margin-top:12px;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:.6em 1.8em>复制 Key</button>"}' +
+    'out.innerHTML=h;' +
+    'if(d.status==="paid"&&d.key){$("kcopy").addEventListener("click",function(){copyTxt(d.key,this)})}' +
+    '}).catch(function(){out.innerHTML="<p class=bad>网络错误，请重试</p>"});' +
     '});' +
     '</script>'
   );
@@ -414,6 +490,7 @@ function pageAdmin() {
     '</div>' +
     '<div id="panel" style="display:none">' +
     '<div class="card"><h2 class="st">运营统计</h2><div id="stats" class="grid3"></div></div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">订单管理（确认收款 → 自动发 Key）</h2><div id="olist"><p class="note">加载中…</p></div></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">上游渠道（模型聚合）</h2>' +
     '<div id="chlist"></div>' +
     '<div class="grid3" style="margin-top:14px">' +
@@ -448,7 +525,7 @@ function pageAdmin() {
     '</div></section></div>' +
     '<script>' +
     'var AK=localStorage.getItem("tq_admin_key")||"";' +
-    'function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"content-type":"application/json","x-admin-key":AK},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})}' +
+    'function api(path,opts){opts=opts||{};return fetch(path,{method:opts.method||"GET",headers:{"content-type":"application/json","x-admin-key":AK},body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).catch(function(e){alert("网络请求失败，请重试（"+(e&&e.message?e.message:e)+"）");return{s:0,j:null}})}' +
     'function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}' +
     'function fmtAp(n){return (n/100000).toFixed(3)+"AP"}' +
     'function ts(t){return t?new Date(t).toLocaleString():"-"}' +
@@ -457,8 +534,8 @@ function pageAdmin() {
     'if(!AK){alert("请输入管理密钥");return}' +
     'api("/api/admin/check").then(function(x){' +
     'if(x.s===200){localStorage.setItem("tq_admin_key",AK);boot()}' +
-    'else if(x.s===404){api("/api/admin/setup",{method:"POST",body:{adminKey:AK}}).then(function(y){if(y.s===200){localStorage.setItem("tq_admin_key",AK);boot()}else{alert(y.j&&y.j.error?y.j.error.message:"初始化失败")}})}' +
-    'else{alert("管理密钥错误")}' +
+    'else if(x.s===404){api("/api/admin/setup",{method:"POST",body:{adminKey:AK}}).then(function(y){if(y.s===200){localStorage.setItem("tq_admin_key",AK);boot()}else if(y.s!==0){alert(y.j&&y.j.error?y.j.error.message:"初始化失败")}})}' +
+    'else if(x.s!==0){alert("管理密钥错误")}' +
     '});' +
     '});' +
     'function boot(){' +
@@ -471,8 +548,11 @@ function pageAdmin() {
     '"<div class=card><p class=k>CODES</p><p style=font-size:1.7rem;font-weight:900>"+s.codes_used+"/"+s.codes_total+"</p><p class=note>已兑换/总数</p></div>"+' +
     '"<div class=card><p class=k>TOKENS</p><p style=font-size:1.7rem;font-weight:900>"+fmtAp(s.tokens_used)+"</p><p class=note>累计用量</p></div>";' +
     '});' +
-    'loadChannels();loadCodes();loadKeys();loadSettings();' +
+    'loadChannels();loadCodes();loadKeys();loadSettings();loadOrders();' +
     '}' +
+    'function loadOrders(){api("/api/admin/orders").then(function(x){if(x.s!==200)return;var os=x.j.orders||[];window.__orders=os;if(!os.length){document.getElementById("olist").innerHTML="<p class=note>暂无订单——买家在官网「下单」页提交后会出现在这里</p>";return}var h="<table><tr><th>订单号</th><th>套餐</th><th>金额</th><th>联系方式</th><th>备注</th><th>状态</th><th>时间</th><th></th></tr>";os.forEach(function(o,i){var st=o.status==="pending"?"<span class=warn>待确认</span>":o.status==="paid"?"<span class=ok>已发 Key</span>":"<span class=bad>已拒绝</span>";h+="<tr><td class=mono>"+esc(o.order_no)+"</td><td>"+esc(o.plan)+"</td><td>¥"+esc(o.price)+"</td><td>"+esc(o.contact)+"</td><td>"+esc(o.note)+"</td><td>"+st+"</td><td>"+ts(o.created_at)+"</td><td>";if(o.status==="pending"){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px;margin-right:6px onclick=odoIdx("+i+",1)>✓ 确认收款</button><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=odoIdx("+i+",2)>拒绝</button>"}else if(o.status==="paid"&&o.key){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ckeyIdx("+i+")>复制 Key</button>"}h+="</td></tr>"});h+="</table>";document.getElementById("olist").innerHTML=h;});}' +
+    'window.odoIdx=function(i,act){var o=(window.__orders||[])[i];if(!o)return;var a=act===1?"confirm":"reject";if(a==="confirm"&&!confirm("确认已收到 ¥"+o.price+"（套餐 "+o.plan+"）？\\n确认后自动生成 API Key 并展示给买家"))return;if(a==="reject"&&!confirm("拒绝该订单？"))return;api("/api/admin/order-do",{method:"POST",body:{no:o.order_no,action:a}}).then(function(x){if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"操作失败");return}loadOrders()})};' +
+    'window.ckeyIdx=function(i){var o=(window.__orders||[])[i];if(!o||!o.key)return;var ta=document.createElement("textarea");ta.value=o.key;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove();alert("API Key 已复制，发给买家即可")};' +
     'function loadChannels(){api("/api/admin/channels").then(function(x){' +
     'if(x.s!==200)return;var h="<table><tr><th>渠道</th><th>通道</th><th>Base URL</th><th>模型</th><th>状态</th><th></th></tr>";' +
     'var TN={standard:"标准",priority:"优先",flagship:"旗舰"};' +
@@ -481,7 +561,7 @@ function pageAdmin() {
     '});}' +
     'window.tog=function(id){api("/api/admin/channel-toggle",{method:"POST",body:{id:id}}).then(loadChannels)};' +
     'document.getElementById("cadd").addEventListener("click",function(){' +
-    'var name=document.getElementById("cname").value.trim(),base=document.getElementById("curl").value.trim().replace(/\\/$/,""),key=document.getElementById("ckey").value.trim(),models=document.getElementById("cmodels").value.split(",").map(function(s){return s.trim()}).filter(Boolean),tier=document.getElementById("ctier").value;' +
+    'var name=document.getElementById("cname").value.trim(),base=document.getElementById("curl").value.trim().replace(/\\/$/,""),key=document.getElementById("ckey").value.trim(),models=document.getElementById("cmodels").value.split(/[,，、]+/).map(function(s){return s.trim()}).filter(Boolean),tier=document.getElementById("ctier").value;' +
     'if(!name||!base||!key||!models.length){alert("请完整填写渠道信息");return}' +
     'api("/api/admin/channels",{method:"POST",body:{name:name,baseUrl:base,apiKey:key,models:models,tier:tier}}).then(function(x){if(x.s===200){loadChannels();alert("渠道已添加")}else{alert(x.j&&x.j.error?x.j.error.message:"添加失败")}});' +
     '});' +
@@ -741,6 +821,45 @@ async function pipeAndMeter(upstreamBody, writable, env, key, reqBody) {
   await recordUsage(env, key, tokens);
 }
 
+/* ---------- 订单（半自动：提交 → 管理员确认 → 自动发 Key） ---------- */
+
+function genOrderNo() {
+  const p = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => CODE_ALPHABET[x % CODE_ALPHABET.length]).join('');
+  return 'TQO-' + p(5) + '-' + p(5);
+}
+
+async function apiOrderCreate(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+  const plan = String((body && body.plan) || '');
+  const contact = String((body && body.contact) || '').trim().slice(0, 100);
+  const note = String((body && body.note) || '').trim().slice(0, 200);
+  if (!PLANS[plan] || plan === 'spark') return errR(400, '请选择有效付费套餐（星火为免费档，无需下单）');
+  if (!contact) return errR(400, '请留联系方式，便于对账');
+  const no = genOrderNo();
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT INTO orders (order_no, plan, price, contact, note, status, created_at) VALUES (?,?,?,?,?,'pending',?)"
+  ).bind(no, plan, PLANS[plan].price, contact, note, now).run();
+  return R(200, { order_no: no, plan, plan_name: PLANS[plan].name, price: PLANS[plan].price });
+}
+
+async function apiOrderGet(request, env) {
+  const no = new URL(request.url).searchParams.get('no') || '';
+  if (!no) return errR(400, '请提供订单号');
+  const row = await env.DB.prepare('SELECT * FROM orders WHERE order_no=?').bind(no.trim().toUpperCase()).first();
+  if (!row) return errR(404, '订单不存在，请核对订单号');
+  return R(200, {
+    order_no: row.order_no,
+    plan: row.plan,
+    plan_name: (PLANS[row.plan] || {}).name || row.plan,
+    price: row.price,
+    status: row.status,
+    created_at: row.created_at,
+    key: row.status === 'paid' ? row.key : '',
+  });
+}
+
 /* ---------- 管理 API ---------- */
 
 async function isAdmin(env, request) {
@@ -786,6 +905,46 @@ async function handleAdmin(request, env, path) {
       });
       return R(200, { ok: true });
     }
+  }
+
+  if (path === '/api/admin/orders' && request.method === 'GET') {
+    const rows = (await env.DB.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT 100').all()).results;
+    return R(200, { orders: rows });
+  }
+
+  if (path === '/api/admin/order-do' && request.method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+    const no = String((body && body.no) || '').trim();
+    const action = String((body && body.action) || '');
+    const row = await env.DB.prepare('SELECT * FROM orders WHERE order_no=?').bind(no).first();
+    if (!row) return errR(404, '订单不存在');
+    if (row.status !== 'pending') return errR(409, '订单已处理，无需重复操作');
+
+    if (action === 'reject') {
+      await env.DB.prepare("UPDATE orders SET status='rejected', done_at=? WHERE order_no=? AND status='pending'")
+        .bind(Date.now(), no).run();
+      return R(200, { ok: true });
+    }
+
+    if (action === 'confirm') {
+      const plan = PLANS[row.plan];
+      if (!plan) return errR(400, '订单套餐无效，请联系管理员处理');
+      const apiKey = genApiKey();
+      const now = Date.now();
+      await env.DB.prepare(
+        'INSERT INTO keys (key, plan, quota_month, used, period_start, created_at, status, note) VALUES (?,?,?,?,?,?,?,?)'
+      ).bind(apiKey, row.plan, plan.ap * AP, 0, now, now, 'active', 'order:' + no).run();
+      const upd = await env.DB.prepare(
+        "UPDATE orders SET status='paid', done_at=?, key=? WHERE order_no=? AND status='pending'"
+      ).bind(now, apiKey, no).run();
+      if (!upd.meta || upd.meta.changes !== 1) {
+        await env.DB.prepare('DELETE FROM keys WHERE key=?').bind(apiKey).run();
+        return errR(409, '订单状态已变化，请刷新后重试');
+      }
+      return R(200, { ok: true, key: apiKey });
+    }
+    return errR(400, 'action 须为 confirm 或 reject');
   }
 
   if (path === '/api/admin/channels') {
@@ -884,12 +1043,18 @@ export default {
           return pageSubscribe(env, settings);
         }
         if (path === '/redeem') return pageRedeem();
+        if (path === '/order') {
+          const settings = await getSettings(env);
+          return pageOrder(env, settings);
+        }
         if (path === '/status') return pageStatus();
         if (path === '/docs') return pageDocs(request);
         if (path === '/admin') return pageAdmin();
       }
 
       /* 公开 API */
+      if (path === '/api/order' && method === 'POST') return apiOrderCreate(request, env);
+      if (path === '/api/order' && method === 'GET') return apiOrderGet(request, env);
       if (path === '/api/redeem' && method === 'POST') return apiRedeem(request, env);
       if (path === '/api/status' && method === 'GET') return apiStatus(request, env);
 
