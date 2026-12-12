@@ -40,18 +40,41 @@ function apToTokens(ap) {
   return (t / 10000).toLocaleString('en-US') + ' 万';
 }
 
-/* ---------- 模型消耗倍率（不同通道扣 AP 的倍数） ----------
- * 名义口径：1AP = 10 万 tokens（按标准档免费模型标定）。
- * 付费模型按进货成本上调倍率，保证各档毛利：
- *   standard  ×1  免费上游（GLM Flash 系），成本 0
- *   priority  ×3  低价付费（≈¥1/百万混合成本）→ 实收 ¥1.8~2.7
- *   flagship  ×5  旗舰付费（≈¥1.3~1.75/百万）→ 实收 ¥3~4.5
- * MODEL_MULT 可按模型名单独覆盖（如重旗舰 GLM-5 定 ×15）。 */
-const TIER_MULT = { standard: 1, priority: 3, flagship: 5 };
-const MODEL_MULT = {};
+/* ---------- 模型专属扣费倍率（每个模型单独定比） ----------
+ * 口径：1AP = 10 万 tokens；倍率 = 每 1 token 实扣的名义 token 数。
+ * 定比公式：倍率 ≈ 上游混合成本(入:出=3:1) ÷ 售价下限(¥0.59/百万，
+ * 即无穷档 ×5 后单价) ÷ 0.4（留 60% 毛利），向上取整；
+ * 免费模型成本 0 → 恒为 ×1。
+ * 未列出的模型走 TIER_MULT 档位默认（接新模型时在此补专属行）。 */
+const MODEL_MULT = {
+  /* —— 免费 · 标准档（成本 0）—— */
+  'GLM-4.7-Flash': 1,
+  'GLM-4.6V-Flash': 1,
+  'GLM-4.1V-Thinking-Flash': 1,
+  'GLM-4-Flash-250414': 1,
+  'GLM-Z1-Flash': 1,
+  'GLM-4V-Flash': 1,
+  /* —— 低价付费 · 优先档候选（混合成本 ¥0.5~1.3/百万）—— */
+  'GLM-4.6V-FlashX': 3,   // ¥0.15/¥1.5 → ≈¥0.51
+  'GLM-4.7-FlashX': 4,    // ¥0.5/¥3    → ≈¥1.13
+  'GLM-4.5-Air': 4,       // ¥0.8/¥2    → ≈¥1.10
+  'GLM-4.6V': 5,          // ¥1/¥3      → ≈¥1.50
+  'GLM-5.3-Flash': 5,     // ¥0.8/¥2.8  → ≈¥1.30
+  /* —— 旗舰付费（¥1.75~13/百万）—— */
+  'deepseek-flash': 8,     // ¥1/¥4(闲) ¥2/¥8(峰) → ≈¥1.75~3.5
+  'GLM-4.7': 12,          // ¥2/¥8(短输出) ¥3/¥14(长输出) → ≈¥3.5~7.25
+  'deepseek-v4-pro': 24,  // ¥4.5/¥13.5 → ≈¥6.75~13.5
+  'GLM-5': 20,            // ¥4/¥18     → ≈¥7.5
+  'GLM-5.1': 26,          // ¥6/¥24     → ≈¥10.5
+  'GLM-5.3': 32,          // ¥8/¥28     → ≈¥13
+};
+/* 档位默认倍率（新模型未在 MODEL_MULT 列出时的兜底） */
+const TIER_MULT = { standard: 1, priority: 4, flagship: 8 };
 
 function apMult(model, tier) {
-  return MODEL_MULT[model] || TIER_MULT[tier] || 1;
+  const m = MODEL_MULT[model];
+  if (m) return m;
+  return TIER_MULT[tier] || 1;
 }
 
 /* ---------- 套餐 → 模型通道白名单 ----------
@@ -286,9 +309,8 @@ function pageSubscribe(env, settings) {
     '<div class="card"><h2 class="st">套餐一览</h2>' +
     '<table><tr><th>套餐</th><th>价格</th><th>每月额度</th></tr>' + rows + '</table>' +
     '<p class="note" style="margin-top:14px">* 1AP = 100,000 tokens（10 万 tokens），额度每 30 天自动刷新。' +
-    '<b>模型消耗倍率</b>：标准通道 ×1（GLM-4.7-Flash 等免费模型，1 token 扣 1 token）· ' +
-    '优先通道 ×3（付费模型 1 token 扣 3 token）· 旗舰通道 ×5（付费模型 1 token 扣 5 token）——' +
-    '倍率对应上游进货成本，免费模型始终按 ×1 计。</p></div>' +
+    '<b>每个模型有专属扣费倍率</b>：免费模型（GLM-4.7-Flash 等 6 款）一律 ×1，1 token 扣 1 token；' +
+    '付费模型按上游进货成本单独定比（×3 起，最高 ×32），每款倍率见「API 文档」页模型列表或 /v1/models 的 multiplier 字段。</p></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">订阅四步走</h2>' +
     '<div class="grid3">' +
     '<div class="card"><p class="k">01</p><p>扫码支付对应档位金额</p></div>' +
@@ -482,12 +504,12 @@ function pageDocs(request) {
     '    "messages": [{"role": "user", "content": "你好"}]\n' +
     '  }\'' +
     '</div>' +
-    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>模型消耗倍率：标准通道 ×1（免费模型）· 优先通道 ×3 · 旗舰通道 ×5</b>（付费模型进货成本不同，按倍率计额，实际到账额度以状态接口为准）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
+    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>每个模型有专属扣费倍率</b>（免费模型一律 ×1，付费模型按上游成本 ×3~×32，见上方模型列表与 /v1/models 的 multiplier 字段）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
     '</div>' +
     '</section></div>' +
     '<script>fetch("/v1/models").then(function(r){return r.json()}).then(function(j){' +
     'var el=document.getElementById("models");' +
-    'if(j&&j.data&&j.data.length){el.innerText=j.data.map(function(m){return m.id}).join("  ·  ")}else{el.innerText="暂无模型（管理员尚未配置上游渠道）"}' +
+    'if(j&&j.data&&j.data.length){el.innerText=j.data.map(function(m){return m.id+" ×"+(m.multiplier||1)}).join("  ·  ")}else{el.innerText="暂无模型（管理员尚未配置上游渠道）"}' +
     '});</script>'
   );
 }
