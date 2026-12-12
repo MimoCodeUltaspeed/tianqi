@@ -25,12 +25,12 @@ const AP = 100000; // 1 AP = 10 万 tokens（对齐真实模型成本：零售�
 const PERIOD_MS = 30 * 24 * 60 * 60 * 1000; // 额度周期：30 天自动刷新
 
 const PLANS = {
-  spark: { id: 'spark', name: '星火', en: 'Free', ap: 20, price: '0' },
-  firefly: { id: 'firefly', name: '流萤', en: 'Firefly', ap: 60, price: '26.8' },
-  sun: { id: 'sun', name: '曜日', en: 'Sun', ap: 200, price: '86.5' },
-  galaxy: { id: 'galaxy', name: '星河', en: 'Galaxy', ap: 400, price: '158.6' },
-  universe: { id: 'universe', name: '寰宇', en: 'Universe', ap: 1000, price: '335.8' },
-  infinite: { id: 'infinite', name: '无穷', en: 'Infinite', ap: 1800, price: '528.8' },
+  spark: { id: 'spark', name: '星火', en: 'Free', ap: 100, price: '0' },
+  firefly: { id: 'firefly', name: '流萤', en: 'Firefly', ap: 300, price: '26.8' },
+  sun: { id: 'sun', name: '曜日', en: 'Sun', ap: 1000, price: '86.5' },
+  galaxy: { id: 'galaxy', name: '星河', en: 'Galaxy', ap: 2000, price: '158.6' },
+  universe: { id: 'universe', name: '寰宇', en: 'Universe', ap: 5000, price: '335.8' },
+  infinite: { id: 'infinite', name: '无穷', en: 'Infinite', ap: 9000, price: '528.8' },
 };
 
 /* AP → 人类可读 token 数（1AP = 10 万 tokens） */
@@ -247,7 +247,7 @@ function pageHome(request) {
     '<section class="sect grid3" style="padding-top:0">' +
     '<a class="card" href="/docs"><p class="k">04 / DOCS</p><h3 style="margin:8px 0">API 文档</h3><p class="note">OpenAI 兼容接口，天启软件直接填入即用</p></a>' +
     '<a class="card" href="/status"><p class="k">05 / MODELS</p><h3 style="margin:8px 0">模型聚合</h3><p class="note">MiMo / DeepSeek / 通义千问…持续接入中</p></a>' +
-    '<a class="card" href="/subscribe"><p class="k">06 / FREE</p><h3 style="margin:8px 0">星火免费档</h3><p class="note">每月 20AP 免费额度，零成本上手</p></a>' +
+    '<a class="card" href="/subscribe"><p class="k">06 / FREE</p><h3 style="margin:8px 0">星火免费档</h3><p class="note">每月 100AP 免费额度，零成本上手</p></a>' +
     '</section></div>'
   );
 }
