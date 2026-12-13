@@ -395,6 +395,7 @@ function pageOrder(env, settings) {
     '<p class="k">ORDER</p>' +
     '<h1>下单 · <span class="grad">自动发 Key</span></h1>' +
     '<p class="note" style="margin-top:12px">扫码支付 → 提交订单 → 管理员确认 → 自动发 Key → 凭订单号随时找回</p>' +
+    (settings.contact ? '<p class="note" style="margin-top:8px">客服联系：' + settings.contact + '</p>' : '') +
     '</section>' +
     '<section class="sect grid2" style="align-items:start">' +
     '<div class="card"><h2 class="st">① 提交订单</h2>' +
