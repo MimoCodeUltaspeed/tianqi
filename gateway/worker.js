@@ -76,6 +76,9 @@ const MODEL_MULT = {
   'xiaomi/mimo-v2.6-pro': 13,
   'mimo-v2.6-pro-ultraspeed': 100, // ¥30/¥60/¥0.25   → 混合¥37.5 → 毛利36%（=GLM-5水平）
   'xiaomi/mimo-v2.6-pro-ultraspeed': 100,
+  /* —— 硅基流动免费模型（上游 ¥0，档位提升仅作套餐权益，扣费仍 ×1）—— */
+  'deepseek-ai/DeepSeek-R1-0528-Qwen3-8B': 1, // 优先档（从标准档抽出）
+  'Qwen/Qwen3-VL-8B-Thinking': 1,             // 优先档（从标准档抽出）
 };
 /* 档位默认倍率（新模型未在 MODEL_MULT 列出时的兜底） */
 const TIER_MULT = { standard: 1, priority: 4, flagship: 8 };
