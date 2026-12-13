@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>天启完全指南：定价 · 模型清单 · 调用方法 · 常见问题 — TianQi</title>
+  <meta name="description" content="关于天启的一切：六档套餐定价、25 个模型与扣费倍率、curl/Python/Node 调用示例、桌面端接入、下单付款流程与 FAQ。1AP=10万 tokens，注册送 1000 万。" />
+  <link rel="icon" href="favicon.ico" type="image/x-icon" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root{--bg:#04060f;--card:rgba(255,255,255,.03);--bd:rgba(255,255,255,.1);--tx:#f2f5ff;--t2:rgba(242,245,255,.66);--t3:rgba(242,245,255,.4);--grad:linear-gradient(120deg,#5b8cff,#9d7bff,#4fe3ff);--mono:"Space Grotesk",Consolas,monospace}
+    *{margin:0;padding:0;box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--tx);line-height:1.9;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+    body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(1100px 700px at 78% -8%,rgba(91,140,255,.14),transparent 60%),radial-gradient(900px 650px at 8% 108%,rgba(157,123,255,.1),transparent 60%)}
+    a{color:inherit;text-decoration:none}
+    .wrap{width:min(980px,92%);margin:0 auto}
+    header{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);background:rgba(4,6,15,.75);border-bottom:1px solid var(--bd)}
+    .hbar{display:flex;align-items:center;gap:26px;padding:14px 0;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:900}
+    .bi{width:34px;height:34px;border-radius:10px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:1.05rem}
+    .bt em{font-style:normal;font-size:.8rem;letter-spacing:.14em;color:var(--t3);margin-left:6px}
+    nav{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}
+    nav a{font-size:.88rem;color:var(--t2);padding:4px 2px}
+    nav a:hover{color:var(--tx)}
+    .hero{padding:70px 0 26px;text-align:center}
+    .hero h1{font-size:clamp(1.9rem,5vw,3rem);font-weight:900;line-height:1.3}
+    .hero .en{font-family:var(--mono);font-size:.76rem;letter-spacing:.3em;color:var(--t3);margin-top:12px}
+    .hero .sub{max-width:760px;margin:20px auto 0;color:var(--t2);font-size:1rem}
+    .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+    .sect{padding:36px 0}
+    .card{border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:26px;margin-bottom:22px}
+    .k{font-family:var(--mono);font-size:.8rem;letter-spacing:.2em;color:var(--t3)}
+    h2{font-size:1.55rem;font-weight:900;margin:6px 0 18px;line-height:1.4}
+    h3{font-size:1.08rem;font-weight:700;margin:22px 0 10px;color:var(--tx)}
+    p{color:var(--t2);margin:10px 0;font-size:.95rem}
+    p b,li b{color:var(--tx)}
+    ul.list{list-style:none;margin:10px 0}
+    ul.list li{color:var(--t2);font-size:.93rem;padding:6px 0 6px 22px;position:relative}
+    ul.list li::before{content:"▸";position:absolute;left:0;color:#5b8cff}
+    ol.list{margin:10px 0 10px 22px}
+    ol.list li{color:var(--t2);font-size:.93rem;padding:4px 0}
+    table{width:100%;border-collapse:collapse;font-size:.87rem;margin:14px 0}
+    th{text-align:left;font-weight:700;color:var(--t3);font-size:.76rem;letter-spacing:.1em;padding:10px 12px;border-bottom:1px solid var(--bd);white-space:nowrap}
+    td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06);color:var(--t2);word-break:break-all}
+    tr:hover td{background:rgba(255,255,255,.02)}
+    .mono{font-family:var(--mono)}
+    .tag{display:inline-block;font-size:.72rem;padding:2px 10px;border-radius:999px;border:1px solid var(--bd);color:var(--t2);margin-right:6px;white-space:nowrap}
+    .tag.std{border-color:rgba(87,224,174,.5);color:#57e0ae}
+    .tag.pri{border-color:rgba(255,196,107,.5);color:#ffc46b}
+    .tag.fla{border-color:rgba(157,123,255,.6);color:#b79dff}
+    .ok{color:#57e0ae}.bad{color:#ff8080}.warn{color:#ffc46b}
+    .note{font-size:.82rem;color:var(--t3)}
+    .pre{background:rgba(0,0,0,.35);border:1px solid var(--bd);border-radius:9px;padding:16px;font-family:var(--mono);font-size:.8rem;overflow-x:auto;line-height:1.75;white-space:pre;color:rgba(242,245,255,.85);margin:12px 0}
+    .toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:18px}
+    .toc a{border:1px solid var(--bd);border-radius:9px;padding:10px 14px;font-size:.87rem;color:var(--t2);transition:.2s}
+    .toc a:hover{border-color:rgba(91,140,255,.6);color:var(--tx);transform:translateY(-2px)}
+    .toc a span{font-family:var(--mono);color:#5b8cff;margin-right:8px;font-size:.8rem}
+    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+    .price{font-size:1.5rem;font-weight:900;color:var(--tx)}
+    .price small{font-size:.8rem;font-weight:400;color:var(--t3)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4em;border-radius:999px;font-weight:500;transition:all .25s;white-space:nowrap;cursor:pointer;border:none;font-family:inherit}
+    .btn-s{background:var(--grad);color:#fff;box-shadow:0 10px 30px rgba(107,122,255,.3);padding:.85em 2em;font-size:.98rem}
+    .btn-s:hover{transform:translateY(-2px);box-shadow:0 14px 38px rgba(107,122,255,.42)}
+    .btn-g{border:1px solid rgba(255,255,255,.22);color:var(--tx);padding:.85em 2em;font-size:.98rem}
+    .btn-g:hover{background:rgba(255,255,255,.07)}
+    .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+    .hero-steps{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+    .hero-steps span{border:1px solid var(--bd);border-radius:999px;padding:6px 16px;font-size:.82rem;color:var(--t2)}
+    .qr{width:220px;max-width:70vw;border-radius:12px;border:1px solid var(--bd);display:block;margin:10px auto}
+    .kbd{background:rgba(255,255,255,.07);border:1px solid var(--bd);border-radius:5px;padding:1px 7px;font-family:var(--mono);font-size:.82em}
+    .foot{border-top:1px solid var(--bd);padding:30px 0;text-align:center;font-size:.8rem;color:var(--t3);margin-top:30px}
+    .foot a{text-decoration:underline;color:var(--t2)}
+    @media(max-width:640px){nav{gap:12px}nav a{font-size:.82rem}.card{padding:18px}}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="wrap hbar">
+    <a class="brand" href="/"><span class="bi">天</span><span class="bt">天启<em>TianQi</em></span></a>
+    <nav>
+      <a href="/">首页</a>
+      <a href="/docs">API 文档</a>
+      <a href="/subscribe">订阅</a>
+      <a href="/order">下单</a>
+      <a href="/redeem">兑换</a>
+      <a href="/status">额度</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- ===== HERO ===== -->
+  <section class="hero wrap">
+    <p class="k">THE COMPLETE GUIDE · 2026</p>
+    <h1>天启<span class="grad">完全指南</span><br />定价 · 模型 · 调用方法 · 常见问题</h1>
+    <p class="en">TIANQI API GATEWAY — EVERYTHING YOU NEED TO KNOW</p>
+    <p class="sub">
+      一篇讲完关于天启的所有事：我们是谁、六档套餐怎么选、25 个模型分别花多少钱、
+      怎么用 curl / Python / Node / 桌面端把它跑起来、付款后多久拿到 Key、出问题找谁。
+      全部基于线上真实数据，读完即可上手。
+    </p>
+    <div class="hero-steps">
+      <span>🚀 注册送 1000 万 tokens</span>
+      <span>🔑 一个 Key · 25 个模型</span>
+      <span>🧮 每款模型独立扣费倍率</span>
+      <span>🖥️ 桌面端 128K 上下文</span>
+      <span>🔌 OpenAI 兼容 · 三行接入</span>
+    </div>
+    <div class="cta">
+      <a class="btn btn-s" href="/redeem">免费领取 API Key →</a>
+      <a class="btn btn-g" href="/docs">查看 API 文档</a>
+    </div>
+  </section>
+
+  <!-- ===== TOC ===== -->
+  <section class="sect wrap">
+    <div class="card">
+      <p class="k">CONTENTS · 目录</p>
+      <div class="toc">
+        <a href="#what"><span>01</span>天启是什么</a>
+        <a href="#why"><span>02</span>为什么选天启</a>
+        <a href="#pricing"><span>03</span>完整定价与额度规则</a>
+        <a href="#models"><span>04</span>25 个模型全清单</a>
+        <a href="#mult"><span>05</span>扣费倍率机制</a>
+        <a href="#api"><span>06</span>调用方法（含代码）</a>
+        <a href="#desktop"><span>07</span>桌面客户端接入</a>
+        <a href="#order"><span>08</span>下单付款与拿 Key</a>
+        <a href="#faq"><span>09</span>常见问题 FAQ</a>
+        <a href="#links"><span>10</span>链接与联系</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 01 天启是什么 ===== -->
+  <section class="sect wrap" id="what">
+    <div class="card">
+      <p class="k">01 / WHAT IS TIANQI</p>
+      <h2>天启是什么</h2>
+      <p>
+        <b>天启（TianQi）是一个「双形态」的 AI 产品</b>：既是一个会自己动手干活的
+        <b>Windows 桌面智能体</b>，也是一个 <b>OpenAI 兼容的大模型聚合网关</b>。
+        两者共用同一把 Key、同一个额度体系。
+      </p>
+      <h3>形态一：桌面智能体</h3>
+      <p>
+        你用中文说清任务，它自己<b>规划 → 执行 → 验收</b>：读写文件、修复代码、运行命令，
+        验收不过就返工，直到把事办成。支持 <b>128K 上下文窗口</b>（输入预算 120K）、
+        <b>代码沙箱执行</b>、模型下拉实时切换，密钥只存本机不外传。
+        下载安装即用，也支持接入你自己的（或天启网关的）API。
+      </p>
+      <h3>形态二：API 聚合网关</h3>
+      <p>
+        一个 Base URL、一把 Key，通吃 <b>25 个模型</b>——智谱 GLM 免费系、小米 MiMo v2.6 全系、
+        DeepSeek Flash 与 V4-Pro、通义 Qwen 全家桶、腾讯混元、OCR 视觉模型……
+        上游来自 <b>4 家供应商</b>（智谱 / 小米 / DeepSeek / 硅基流动），
+        我们统一鉴权、统一计量、统一定价，你只管调用。
+      </p>
+      <p>
+        接口<b>完全兼容 OpenAI 规范</b>：任何支持「自定义 Base URL」的客户端——
+        官方 SDK（Python / Node / Java / Go…）、One-API、LobeChat、Cherry Studio、
+        Cline、Cursor——把地址和 Key 填进去就能用，零改造成本。
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 02 为什么选天启 ===== -->
+  <section class="sect wrap" id="why">
+    <div class="card">
+      <p class="k">02 / WHY TIANQI</p>
+      <h2>为什么选天启</h2>
+      <ul class="list">
+        <li>
+          <b>① 注册送 1000 万 tokens，免费档按月刷新。</b>
+          星火免费档 ¥0，每月 100AP（=1000 万 tokens），15 个模型随便用，
+          不绑卡、不过期、每月重置。够你把一个项目从脚手架写到上线。
+        </li>
+        <li>
+          <b>② 一个 Key 通吃 25 个模型。</b>
+          免费 GLM、MiMo-pro、DeepSeek-V4-Pro、Qwen、混元、OCR……
+          换模型只改一个参数，不用注册五个平台、充五笔钱、管五把 Key。
+        </li>
+        <li>
+          <b>③ 价格透明到每一款模型。</b>
+          每个模型都有<b>专属扣费倍率</b>：免费模型一律 ×1，付费模型按上游进货成本
+          单独定比（×3 ~ ×100）。倍率写死在系统里，<span class="mono">/v1/models</span>
+          接口直接返回，不存在「用得越多越亏」的暗坑。
+        </li>
+        <li>
+          <b>④ 三档模型通道，丰俭由人。</b>
+          <span class="tag std">标准 15 模型</span> 星火/流萤可用 ·
+          <span class="tag pri">优先 7 模型</span> 曜日起解锁 ·
+          <span class="tag fla">旗舰 3 模型</span> 星河起解锁。
+          白嫖党有白嫖党的玩法，重度用户有重度用户的火力。
+        </li>
+        <li>
+          <b>⑤ 桌面端开箱即用。</b>128K 上下文、代码沙箱、动态模型列表、
+          状态栏实时用量条，Windows 一键安装，密钥只存在你自己电脑里。
+        </li>
+        <li>
+          <b>⑥ 用量实时可查，额度 30 天自动重置。</b>
+          「额度」页输入 Key 即看剩余与刷新时间，扣了多少、什么时候回血，一目了然。
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== 03 定价 ===== -->
+  <section class="sect wrap" id="pricing">
+    <div class="card">
+      <p class="k">03 / PRICING</p>
+      <h2>完整定价与额度规则</h2>
+      <p>
+        天启的定价单位是 <b>AP（Access Points）</b>，<b>1AP = 100,000 tokens（10 万 tokens）</b>。
+        六档套餐，按月订阅，额度每 30 天自动重置：
+      </p>
+      <table>
+        <thead>
+          <tr><th>套餐</th><th>英文</th><th>月价</th><th>额度</th><th>折合 tokens</th><th>解锁模型通道</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>星火</b></td><td class="mono">Free</td><td class="mono">¥0</td><td class="mono">100 AP</td><td class="mono">1,000 万</td><td><span class="tag std">标准 15 模型</span></td></tr>
+          <tr><td><b>流萤</b></td><td class="mono">Firefly</td><td class="mono">¥26.8</td><td class="mono">300 AP</td><td class="mono">3,000 万</td><td><span class="tag std">标准 15 模型</span></td></tr>
+          <tr><td><b>曜日</b></td><td class="mono">Sun</td><td class="mono">¥86.5</td><td class="mono">1,000 AP</td><td class="mono">1 亿</td><td><span class="tag std">标准</span> <span class="tag pri">+优先 7 模型</span></td></tr>
+          <tr><td><b>星河</b></td><td class="mono">Galaxy</td><td class="mono">¥158.6</td><td class="mono">2,000 AP</td><td class="mono">2 亿</td><td><span class="tag std">标准</span> <span class="tag pri">优先</span> <span class="tag fla">+旗舰 3 模型</span></td></tr>
+          <tr><td><b>寰宇</b></td><td class="mono">Universe</td><td class="mono">¥335.8</td><td class="mono">5,000 AP</td><td class="mono">5 亿</td><td><span class="tag std">全部 25 模型</span></td></tr>
+          <tr><td><b>无穷</b></td><td class="mono">Infinite</td><td class="mono">¥528.8</td><td class="mono">9,000 AP</td><td class="mono">9 亿</td><td><span class="tag std">全部 25 模型</span></td></tr>
+        </tbody>
+      </table>
+
+      <h3>额度怎么算</h3>
+      <ul class="list">
+        <li><b>按实际用量计量</b>：一次调用消耗多少 tokens，就按「tokens × 该模型倍率」从额度里扣。没调用不扣钱。</li>
+        <li><b>每 30 天自动重置</b>：不用签到、不用手动领，周期一到额度回满。</li>
+        <li><b>流式响应按字符估算</b>：流式（stream=true）返回时上游不直接给 usage，我们按字符数折算 token，<b>结果略有浮动</b>，属正常现象。</li>
+        <li><b>额度实时可查</b>：<span class="mono">GET /api/status?key=你的Key</span>，或到「额度」页查询。</li>
+        <li><b>档位不够会明确报错</b>：低档套餐调高档模型返回 <span class="mono bad">403 tier_locked</span>，并告诉你升级到哪一档可用，不静默失败。</li>
+      </ul>
+
+      <p class="note">
+        算笔账：星火档 ¥0 = 每月 1000 万 tokens；就算全用 ×1 的免费模型，
+        也够每天写几十段代码。曜日档 ¥86.5 = 1 亿 tokens 起步 + 优先档模型，
+        对个人重度用户来说，比单买任何一家厂商的会员都划算——因为你可以<b>混着用</b>：
+        免费 GLM 干杂活、DeepSeek-Flash 写逻辑、MiMo-pro 攻难题，各取所长。
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 04 模型清单 ===== -->
+  <section class="sect wrap" id="models">
+    <div class="card">
+      <p class="k">04 / MODELS</p>
+      <h2>25 个模型全清单</h2>
+      <p>
+        当前接入 <b>4 家上游、25 个模型</b>（含带前缀别名），按三档通道开放。
+        实时清单以 <span class="mono">GET /v1/models</span> 返回为准（每个条目带
+        <span class="mono">owned_by</span>（档位）与 <span class="mono">multiplier</span>（倍率）字段）。
+      </p>
+
+      <h3><span class="tag std">标准档 · 15 个 · 全部 ×1</span> 星火 / 流萤可用</h3>
+      <table>
+        <thead><tr><th>模型 ID</th><th>上游</th><th>倍率</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">GLM-4.7-Flash</td><td>智谱</td><td class="mono">×1</td><td>免费主力，日常对话/代码</td></tr>
+          <tr><td class="mono">GLM-4.6V-Flash</td><td>智谱</td><td class="mono">×1</td><td>免费视觉模型</td></tr>
+          <tr><td class="mono">GLM-4.1V-Thinking-Flash</td><td>智谱</td><td class="mono">×1</td><td>免费视觉 + 思考</td></tr>
+          <tr><td class="mono">GLM-4-Flash-250414</td><td>智谱</td><td class="mono">×1</td><td>免费轻量</td></tr>
+          <tr><td class="mono">GLM-Z1-Flash</td><td>智谱</td><td class="mono">×1</td><td>免费推理系</td></tr>
+          <tr><td class="mono">GLM-4V-Flash</td><td>智谱</td><td class="mono">×1</td><td>免费视觉</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-8B</td><td>硅基流动</td><td class="mono">×1</td><td>免费 Qwen 小杯</td></tr>
+          <tr><td class="mono">Qwen/Qwen3.5-4B</td><td>硅基流动</td><td class="mono">×1</td><td>免费超轻量</td></tr>
+          <tr><td class="mono">Qwen/Qwen2.5-7B-Instruct</td><td>硅基流动</td><td class="mono">×1</td><td>免费指令模型</td></tr>
+          <tr><td class="mono">THUDM/GLM-Z1-9B-0414</td><td>硅基流动</td><td class="mono">×1</td><td>免费推理</td></tr>
+          <tr><td class="mono">THUDM/GLM-4-9B-0414</td><td>硅基流动</td><td class="mono">×1</td><td>免费通用</td></tr>
+          <tr><td class="mono">tencent/Hunyuan-MT-7B</td><td>硅基流动</td><td class="mono">×1</td><td>免费翻译特化</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-OCR</td><td>硅基流动</td><td class="mono">×1</td><td>免费 OCR 视觉</td></tr>
+          <tr><td class="mono">PaddlePaddle/PaddleOCR-VL-1.5</td><td>硅基流动</td><td class="mono">×1</td><td>免费文档识别</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-VL-8B-Instruct</td><td>硅基流动</td><td class="mono">×1</td><td>免费视觉指令</td></tr>
+        </tbody>
+      </table>
+
+      <h3><span class="tag pri">优先档 · 7 个</span> 曜日及以上可用</h3>
+      <table>
+        <thead><tr><th>模型 ID</th><th>上游</th><th>倍率</th><th>单价参考（入/出 元/百万）</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">mimo-v2.6-flash</td><td>小米 MiMo</td><td class="mono">×5</td><td class="mono">¥1 / ¥2</td></tr>
+          <tr><td class="mono">xiaomi/mimo-v2.6-flash</td><td>小米 MiMo</td><td class="mono">×5</td><td>带前缀别名，等价于上行</td></tr>
+          <tr><td class="mono">mimo-v2.6-pro</td><td>小米 MiMo</td><td class="mono">×13</td><td class="mono">¥3 / ¥6</td></tr>
+          <tr><td class="mono">xiaomi/mimo-v2.6-pro</td><td>小米 MiMo</td><td class="mono">×13</td><td>带前缀别名，等价于上行</td></tr>
+          <tr><td class="mono">deepseek-flash</td><td>DeepSeek</td><td class="mono">×8</td><td class="mono">¥1~2 / ¥4~8（闲/峰）</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-R1-0528-Qwen3-8B</td><td>硅基流动</td><td class="mono">×1</td><td>免费推理模型（优先档权益）</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-VL-8B-Thinking</td><td>硅基流动</td><td class="mono">×1</td><td>免费视觉思考（优先档权益）</td></tr>
+        </tbody>
+      </table>
+
+      <h3><span class="tag fla">旗舰档 · 3 个</span> 星河及以上可用</h3>
+      <table>
+        <thead><tr><th>模型 ID</th><th>上游</th><th>倍率</th><th>单价参考（入/出 元/百万）</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">mimo-v2.6-pro-ultraspeed</td><td>小米 MiMo</td><td class="mono">×100</td><td class="mono">¥30 / ¥60（极速旗舰）</td></tr>
+          <tr><td class="mono">xiaomi/mimo-v2.6-pro-ultraspeed</td><td>小米 MiMo</td><td class="mono">×100</td><td>带前缀别名，等价于上行</td></tr>
+          <tr><td class="mono">deepseek-v4-pro</td><td>DeepSeek</td><td class="mono">×24</td><td class="mono">¥4.5 / ¥13.5</td></tr>
+        </tbody>
+      </table>
+      <p class="note">
+        模型持续接入中：SiliconFlow 的 14 个零价模型已上线 11 个对话款，阿里百炼、
+        腾讯 TokenHub、火山豆包等免费额度平台也在排队接入——免费档只会越来越厚。
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 05 倍率机制 ===== -->
+  <section class="sect wrap" id="mult">
+    <div class="card">
+      <p class="k">05 / MULTIPLIER</p>
+      <h2>扣费倍率机制（每个模型都有专属比）</h2>
+      <p>
+        天启不搞「一个价目表打天下」。不同模型上游成本差几十倍——
+        免费 GLM 成本为 0，MiMo-ultraspeed 进货就要 ¥37.5/百万混合成本——
+        所以<b>每一款模型都有自己的扣费倍率</b>：
+      </p>
+      <div class="pre">扣费公式：  本次消耗 = 上游返回的 total_tokens × 该模型倍率（从月额度扣）
+倍率取值：  MODEL_MULT 专属表优先 → 无专属值时按档位兜底（标准 ×1 / 优先 ×4 / 旗舰 ×8）
+定价依据：  付费模型倍率 = 上游混合成本（入:出 ≈ 3:1）÷ ¥0.59/百万 售价基准 ÷ 目标毛利</div>
+      <ul class="list">
+        <li><b>免费模型一律 ×1</b>：上游不收我们钱，就不收你钱。15 个标准档模型全是 ×1。</li>
+        <li><b>付费模型 ×3 ~ ×100</b>：按进货成本定比，成本越高倍率越高，保证每一档都有合理毛利、也不会让你当冤大头。</li>
+        <li><b>倍率公开可查</b>：<span class="mono">GET /v1/models</span> 每个模型带 <span class="mono">multiplier</span> 字段；文档页、订阅页、官网定价注释都写明规则。</li>
+        <li><b>实测分毫不差</b>：例如调用 <span class="mono">mimo-v2.6-pro</span> 返回 26 tokens，额度实扣 338 = 26 × 13，一分不多一分不少。</li>
+      </ul>
+      <p class="note">
+        为什么旗舰档是 ×100？因为 ultraspeed 上游单价是 ¥30/¥60，混合成本 ¥37.5/百万，
+        ×100 对应售价 ¥59/百万，毛利 36%——和 GLM-5 档位一个水平，属于「贵得有理」。
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 06 调用方法 ===== -->
+  <section class="sect wrap" id="api">
+    <div class="card">
+      <p class="k">06 / API USAGE</p>
+      <h2>调用方法（从零到通，含代码）</h2>
+
+      <h3>第 1 步：拿到 Key</h3>
+      <ol class="list">
+        <li><b>免费领</b>：前往 <a href="/redeem" style="text-decoration:underline">兑换页</a> 输入兑换码（新用户福利 / 客户客服发放），立即获得 Key 与当月额度；</li>
+        <li><b>或下单购买</b>：到 <a href="/order" style="text-decoration:underline">下单页</a> 选套餐 → 扫码付款 → 提交订单 → 管理员确认后页面<b>自动显示 Key</b>；</li>
+        <li>Key 形如 <span class="mono">sk-tq-xxxxxxxx</span>，请妥善保管，它就是你的额度。</li>
+      </ol>
+
+      <h3>第 2 步：记住两个参数</h3>
+      <div class="pre">Base URL :  https://api.tianqi-agent.com        （不带 /v1 也兼容，网关自动处理）
+鉴权方式 :  Authorization: Bearer &lt;你的Key&gt;
+接口规范 :  OpenAI Chat Completions 兼容，POST /v1/chat/completions</div>
+
+      <h3>第 3 步：调用（选你的语言）</h3>
+
+      <p><b>▸ cURL（任何系统都能跑）</b></p>
+      <div class="pre">curl https://api.tianqi-agent.com/v1/chat/completions \
+  -H "Authorization: Bearer sk-tq-你的Key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "GLM-4.7-Flash",
+    "messages": [{"role": "user", "content": "用一句话介绍你自己"}]
+  }'</div>
+
+      <p><b>▸ Python（官方 openai SDK）</b></p>
+      <div class="pre">pip install openai
+
+from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-tq-你的Key",
+    base_url="https://api.tianqi-agent.com/v1",
+)
+
+resp = client.chat.completions.create(
+    model="mimo-v2.6-flash",          # 换模型只改这里
+    messages=[{"role": "user", "content": "你好"}],
+)
+print(resp.choices[0].message.content)</div>
+
+      <p><b>▸ Node.js / TypeScript</b></p>
+      <div class="pre">npm install openai
+
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: "sk-tq-你的Key",
+  baseURL: "https://api.tianqi-agent.com/v1",
+});
+
+const r = await client.chat.completions.create({
+  model: "deepseek-v4-pro",
+  messages: [{ role: "user", "content": "你好" }],
+});
+console.log(r.choices[0].message.content);</div>
+
+      <p><b>▸ 流式输出（stream）</b></p>
+      <div class="pre">stream = client.chat.completions.create(
+    model="mimo-v2.6-pro",
+    messages=[{"role": "user", "content": "写一首四行诗"}],
+    stream=True,
+)
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="", flush=True)
+# 注意：流式按字符估算计量，扣费与 usage 略有浮动属正常</div>
+
+      <p><b>▸ 查模型列表（带倍率）</b></p>
+      <div class="pre">curl https://api.tianqi-agent.com/v1/models \
+  -H "Authorization: Bearer sk-tq-你的Key"
+
+# 返回每个模型的 id、owned_by（档位）、multiplier（扣费倍率）</div>
+
+      <p><b>▸ 查额度</b></p>
+      <div class="pre">curl "https://api.tianqi-agent.com/api/status?key=sk-tq-你的Key"
+# 返回 { used: 已消耗, quota_month: 当月总额度, ... }
+# 也可以到官网「额度」页粘贴 Key 查询</div>
+
+      <h3>常见错误码</h3>
+      <table>
+        <thead><tr><th>状态码</th><th>含义</th><th>怎么办</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">401</td><td>Key 无效或已停用</td><td>检查 Key 拼写；到「额度」页验证</td></tr>
+          <tr><td class="mono bad">403 tier_locked</td><td>模型属于更高档通道，套餐未解锁</td><td>报错信息会写明升级到哪档（如「曜日套餐及以上」）</td></tr>
+          <tr><td class="mono">402 / 额度不足</td><td>当月额度用尽</td><td>等 30 天重置，或下单升档 / 兑换加量</td></tr>
+          <tr><td class="mono">404 model not found</td><td>模型名写错</td><td>用 <span class="mono">/v1/models</span> 查准确 ID（注意大小写和 <span class="mono">/</span> 前缀）</td></tr>
+          <tr><td class="mono">429 / 上游繁忙</td><td>供应商限流</td><td>稍后重试，或换一个同档模型</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== 07 桌面端 ===== -->
+  <section class="sect wrap" id="desktop">
+    <div class="card">
+      <p class="k">07 / DESKTOP APP</p>
+      <h2>桌面客户端接入（3 步）</h2>
+      <ol class="list">
+        <li>打开天启 → 左侧 <b>「API 接入」</b> → 选 <b>「外部 OpenAI 兼容」</b>；</li>
+        <li>接口地址填 <span class="mono">https://api.tianqi-agent.com</span>，Key 粘贴你的 <span class="mono">sk-tq-…</span>，模型从下拉列表选（列表启动时自动从网关拉取，<b>25 个模型实时同步</b>，不用手填）；</li>
+        <li>保存即可使用，额度在官网「额度」页实时可查。</li>
+      </ol>
+      <ul class="list">
+        <li><b>128K 上下文</b>：输入预算 120K，状态栏有实时用量条，超预算前就提醒你；</li>
+        <li><b>代码沙箱</b>：它跑命令、改文件都在受控环境里，密钥只存本机；</li>
+        <li><b>模型动态刷新</b>：网关上了新模型，客户端重启即见，无需升级软件；</li>
+        <li>不接网关也能用：本地配置、自带 Key 均支持，随时切换。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== 08 下单付款 ===== -->
+  <section class="sect wrap" id="order">
+    <div class="card">
+      <p class="k">08 / ORDER & PAYMENT</p>
+      <h2>下单付款与拿 Key</h2>
+      <ol class="list">
+        <li><b>扫码支付</b>：在 <a href="/order" style="text-decoration:underline">下单页</a> 选套餐，扫微信收款码付款（支付宝即将开通）；</li>
+        <li><b>提交订单</b>：填联系方式（微信/QQ/邮箱，用于对账）与备注，点「我已扫码付款」；</li>
+        <li><b>管理员确认</b>：我们核对到账后在后台一键确认；</li>
+        <li><b>自动发 Key</b>：订单页立即显示你的 API Key，同时可用订单号（形如 <span class="mono">TQO-XXXXX-XXXXX</span>）随时找回；</li>
+        <li>已有兑换码的，直接去 <a href="/redeem" style="text-decoration:underline">兑换页</a> 秒到账，无需等待。</li>
+      </ol>
+      <div class="grid2">
+        <div class="card" style="margin:0;text-align:center">
+          <p class="k">WECHAT PAY · 微信收款码</p>
+          <img class="qr" src="img/wechat-qr.jpg" alt="微信收款码" />
+          <p class="note">扫码支付对应档位金额</p>
+        </div>
+        <div class="card" style="margin:0;text-align:center">
+          <p class="k">CONTACT · 客服联系</p>
+          <p style="font-size:1.15rem;font-weight:700;margin-top:26px">18091111095@163.com</p>
+          <p class="note">付款问题、兑换码、合作与反馈<br />邮件一般 24 小时内回复</p>
+        </div>
+      </div>
+      <p class="note" style="margin-top:14px">
+        半自动付款流程：扫码 → 提交 → 确认 → 发 Key，全程通常几分钟内完成；
+        支付宝全自动到账确认正在接入中，接入后付款即秒发。
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 09 FAQ ===== -->
+  <section class="sect wrap" id="faq">
+    <div class="card">
+      <p class="k">09 / FAQ</p>
+      <h2>常见问题</h2>
+
+      <h3>Q1：星火免费档是真的免费吗？有什么坑？</h3>
+      <p>真免费。¥0，每月 100AP（1000 万 tokens），15 个 ×1 模型随便用，不绑卡、每月自动重置。唯一的「限制」是只能用标准档模型——优先/旗舰档需要升级套餐，这是商业模式本身，写在明面上。</p>
+
+      <h3>Q2：1AP 到底是多少？我怎么换算？</h3>
+      <p>1AP = 100,000 tokens。星火 100AP = 1000 万 tokens，无穷 9000AP = 9 亿 tokens。实际扣费 = 模型返回的 tokens × 该模型倍率，免费模型 ×1 即所见即所得；付费模型倍率高，扣得快，调用前看一眼 <span class="mono">/v1/models</span> 的 <span class="mono">multiplier</span> 字段心里就有数。</p>
+
+      <h3>Q3：为什么我扣的额度比 tokens 数多？</h3>
+      <p>因为你用的是付费倍率模型。例如 mimo-v2.6-pro 倍率 ×13，返回 26 tokens 就扣 338。免费模型全是 ×1，返回多少扣多少。倍率全公开，绝无暗扣。</p>
+
+      <h3>Q4：流式（stream）为什么扣费和 usage 对不上？</h3>
+      <p>流式响应时上游不回传 usage 统计，网关按返回字符数折算 token 计量，与最终精确值会有小幅浮动，属正常现象。非流式调用则严格等于 usage × 倍率，实测分毫不差。</p>
+
+      <h3>Q5：支持哪些客户端？</h3>
+      <p>任何兼容 OpenAI Chat Completions 的客户端：天启桌面端（官方首选）、官方 Python/Node/Java/Go SDK、LobeChat、Cherry Studio、Cline、Cursor、One-API 等。只要能改 Base URL 和 Key 就能接。</p>
+
+      <h3>Q6：模型名带斜杠（如 Qwen/Qwen3-8B）要原样传吗？</h3>
+      <p>要，原样传，大小写敏感。MiMo 系列同时提供 <span class="mono">mimo-v2.6-flash</span> 和 <span class="mono">xiaomi/mimo-v2.6-flash</span> 两种写法，等价任选。不确定就查 <span class="mono">/v1/models</span>。</p>
+
+      <h3>Q7：付款多久到账？怎么拿 Key？</h3>
+      <p>管理员确认后订单页立即显示 Key，通常几分钟。也可以用订单号随时找回。手上有兑换码则去兑换页秒到账。</p>
+
+      <h3>Q8：额度用完会怎样？会欠费吗？</h3>
+      <p>额度用尽调用会被拒绝（提示额度不足），<b>不会产生欠费</b>，也不会自动续扣——等 30 天自动重置，或下单加量。我们的计费是预付制，永远不可能倒扣你的钱。</p>
+
+      <h3>Q9：支持支付宝吗？</h3>
+      <p>目前微信扫码收款，支付宝收款码与全自动到账确认正在接入，接入后上线。</p>
+
+      <h3>Q10：Key 丢了 / 泄露了怎么办？</h3>
+      <p>凭订单号联系客服（18091111095@163.com）处理。Key 等同于你的额度资产，建议只在自己设备上使用，不要发到公开场合。</p>
+
+      <h3>Q11：天启桌面端和网关是什么关系？</h3>
+      <p>同一套体系：桌面端是「会干活的壳」，网关是「模型与额度的大脑」。桌面端接上网关 Key 即用全部解锁模型；不接网关也能本地配置独立使用。</p>
+
+      <h3>Q12：接下来会加什么模型？</h3>
+      <p>阿里百炼（104 模型各送 100 万 token）、腾讯 TokenHub、火山豆包等免费额度平台在接入队列里；付费侧 Qwen-Max、Kimi K2 等旗舰也在计划中。免费档只会越来越厚。</p>
+    </div>
+  </section>
+
+  <!-- ===== 10 链接 ===== -->
+  <section class="sect wrap" id="links">
+    <div class="card">
+      <p class="k">10 / LINKS</p>
+      <h2>链接与联系</h2>
+      <div class="toc">
+        <a href="/"><span>HOME</span>官网首页</a>
+        <a href="/redeem"><span>REDEEM</span>兑换 API Key</a>
+        <a href="/order"><span>ORDER</span>下单购买</a>
+        <a href="/subscribe"><span>PLANS</span>套餐详情</a>
+        <a href="/status"><span>STATUS</span>额度查询</a>
+        <a href="/docs"><span>DOCS</span>API 文档</a>
+      </div>
+      <div class="cta">
+        <a class="btn btn-s" href="/redeem">免费领取 API Key →</a>
+        <a class="btn btn-g" href="/order">去下单</a>
+      </div>
+      <p class="note" style="margin-top:18px;text-align:center">
+        客服邮箱 18091111095@163.com · 微信扫码付款见下单页 · 模型与倍率以 /v1/models 实时返回为准
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  © 2026 天启 TianQi · 聚合类 API 平台 · TIANQI API GATEWAY ·
+  <a href="/">首页</a> · <a href="/docs">文档</a> · <a href="/order">下单</a>
+</footer>
+
+</body>
+</html>
