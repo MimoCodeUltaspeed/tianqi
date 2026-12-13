@@ -130,20 +130,18 @@
     });
   });
 
-  /* ================= 官方订阅门户对接 ================= */
+  /* ================= 官方订阅门户对接（站点已合并，TQ_API_BASE 留空 = 同域路径） ================= */
   const TQ_API_BASE = (window.TQ_API_BASE || '').trim().replace(/\/+$/, '');
-  if (TQ_API_BASE) {
-    document.querySelectorAll('[data-tq-subscribe], [data-tq-register]').forEach((a) => {
-      a.href = TQ_API_BASE + '/subscribe';
-      a.target = '_blank';
-      a.rel = 'noopener';
-    });
-    document.querySelectorAll('[data-tq-docs]').forEach((a) => {
-      a.href = TQ_API_BASE + '/docs';
-      a.target = '_blank';
-      a.rel = 'noopener';
-    });
-  }
+  document.querySelectorAll('[data-tq-subscribe], [data-tq-register]').forEach((a) => {
+    a.href = TQ_API_BASE + '/subscribe';
+    a.target = '_blank';
+    a.rel = 'noopener';
+  });
+  document.querySelectorAll('[data-tq-docs]').forEach((a) => {
+    a.href = TQ_API_BASE + '/docs';
+    a.target = '_blank';
+    a.rel = 'noopener';
+  });
 
   /* ================= 入场动画 ================= */
   const revealObserver = new IntersectionObserver(
