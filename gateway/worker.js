@@ -182,6 +182,9 @@ async function ensureInit(env) {
     db.prepare(
       "CREATE TABLE IF NOT EXISTS orders (order_no TEXT PRIMARY KEY, plan TEXT NOT NULL, price TEXT DEFAULT '', contact TEXT DEFAULT '', note TEXT DEFAULT '', status TEXT DEFAULT 'pending', created_at INTEGER, done_at INTEGER, key TEXT DEFAULT '')"
     ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, ip TEXT NOT NULL, ts INTEGER NOT NULL)'
+    ),
   ]);
   /* 兼容旧库：channels 缺 tier 列时自动补上 */
   try {
@@ -191,6 +194,28 @@ async function ensureInit(env) {
     }
   } catch {}
   __inited = true;
+}
+
+/* ---------- 访问统计（PV/UV，IP 仅存哈希不存明文） ---------- */
+function __ipHash(ip) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < ip.length; i++) h = Math.imul(h ^ ip.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16);
+}
+function __dayCN(offsetDays) {
+  const d = new Date(Date.now() + 8 * 3600e3 - (offsetDays || 0) * 86400e3);
+  return d.toISOString().slice(0, 10);
+}
+async function trackVisit(env, request) {
+  try {
+    const ip =
+      request.headers.get('x-track-ip') ||
+      request.headers.get('cf-connecting-ip') ||
+      '0.0.0.0';
+    await env.DB.prepare('INSERT INTO visits (day, ip, ts) VALUES (?,?,?)').bind(
+      __dayCN(0), __ipHash(ip), Date.now()
+    ).run();
+  } catch {}
 }
 
 async function getSettings(env) {
@@ -595,10 +620,7 @@ function pageAdmin() {
     'api("/api/admin/stats").then(function(x){' +
     'if(x.s!==200)return;' +
     'var s=x.j;' +
-    'document.getElementById("stats").innerHTML=' +
-    '"<div class=card><p class=k>KEYS</p><p style=font-size:1.7rem;font-weight:900>"+s.keys_total+"</p><p class=note>生效 "+s.keys_active+"</p></div>"+' +
-    '"<div class=card><p class=k>CODES</p><p style=font-size:1.7rem;font-weight:900>"+s.codes_used+"/"+s.codes_total+"</p><p class=note>已兑换/总数</p></div>"+' +
-    '"<div class=card><p class=k>TOKENS</p><p style=font-size:1.7rem;font-weight:900>"+fmtAp(s.tokens_used)+"</p><p class=note>累计用量</p></div>";' +
+    'document.getElementById("stats").innerHTML=[["KEYS",s.keys_total,"生效 "+s.keys_active],["CODES",s.codes_used+"/"+s.codes_total,"已兑换/总数"],["TOKENS",fmtAp(s.tokens_used),"累计用量"],["VISITS · 访问","今日 "+s.visits_today_uv+" 人 / "+s.visits_today_pv+" 次","近7日 "+s.visits_7d_uv+" 人 / "+s.visits_7d_pv+" 次 · 累计 "+s.visits_total_uv+" 人 / "+s.visits_total_pv+" 次"],["ORDERS · 下单",s.orders_total+" 单 / "+s.orders_people+" 人","待确认 "+s.orders_pending+" · 已发Key "+s.orders_paid+" · 已收款 ¥"+s.revenue]].map(function(c){return "<div class=card><p class=k>"+c[0]+"</p><p style=font-size:1.7rem;font-weight:900>"+c[1]+"</p><p class=note>"+c[2]+"</p></div>"}).join("");' +
     '});' +
     'loadChannels();loadCodes();loadKeys();loadSettings();loadOrders();' +
     '}' +
@@ -1071,7 +1093,24 @@ async function handleAdmin(request, env, path) {
     const codesTotal = (await env.DB.prepare('SELECT COUNT(*) AS c FROM codes').first()).c;
     const codesUsed = (await env.DB.prepare('SELECT COUNT(*) AS c FROM codes WHERE used=1').first()).c;
     const tokensUsed = (await env.DB.prepare('SELECT COALESCE(SUM(used),0) AS s FROM keys').first()).s;
-    return R(200, { keys_total: keysTotal, keys_active: keysActive, codes_total: codesTotal, codes_used: codesUsed, tokens_used: tokensUsed });
+    /* 访问统计（今日/近7日/累计 PV·UV） */
+    const vToday = (await env.DB.prepare('SELECT COUNT(*) AS pv, COUNT(DISTINCT ip) AS uv FROM visits WHERE day = ?').bind(__dayCN(0)).first()) || {};
+    const v7 = (await env.DB.prepare('SELECT COUNT(*) AS pv, COUNT(DISTINCT ip) AS uv FROM visits WHERE day >= ?').bind(__dayCN(6)).first()) || {};
+    const vAll = (await env.DB.prepare('SELECT COUNT(*) AS pv, COUNT(DISTINCT ip) AS uv FROM visits').first()) || {};
+    /* 下单统计（总数/待确认/已发Key/下单人数/已收款金额） */
+    const oTotal = (await env.DB.prepare('SELECT COUNT(*) AS c FROM orders').first()).c;
+    const oPending = (await env.DB.prepare("SELECT COUNT(*) AS c FROM orders WHERE status='pending'").first()).c;
+    const oPaid = (await env.DB.prepare("SELECT COUNT(*) AS c FROM orders WHERE status='paid'").first()).c;
+    const oPeople = (await env.DB.prepare("SELECT COUNT(DISTINCT contact) AS c FROM orders WHERE contact != ''").first()).c;
+    const revenue = (await env.DB.prepare("SELECT COALESCE(SUM(CAST(price AS REAL)),0) AS s FROM orders WHERE status='paid'").first()).s;
+    return R(200, {
+      keys_total: keysTotal, keys_active: keysActive, codes_total: codesTotal, codes_used: codesUsed, tokens_used: tokensUsed,
+      visits_today_pv: vToday.pv || 0, visits_today_uv: vToday.uv || 0,
+      visits_7d_pv: v7.pv || 0, visits_7d_uv: v7.uv || 0,
+      visits_total_pv: vAll.pv || 0, visits_total_uv: vAll.uv || 0,
+      orders_total: oTotal, orders_pending: oPending, orders_paid: oPaid,
+      orders_people: oPeople, revenue: revenue,
+    });
   }
 
   return errR(404, '未知管理接口');
@@ -1092,18 +1131,20 @@ export default {
 
       /* 页面 */
       if (method === 'GET') {
-        if (path === '/' || path === '/index.html') return pageHome(request);
+        if (path === '/' || path === '/index.html') { ctx.waitUntil(trackVisit(env, request)); return pageHome(request); }
         if (path === '/subscribe') {
+          ctx.waitUntil(trackVisit(env, request));
           const settings = await getSettings(env);
           return pageSubscribe(env, settings);
         }
-        if (path === '/redeem') return pageRedeem();
+        if (path === '/redeem') { ctx.waitUntil(trackVisit(env, request)); return pageRedeem(); }
         if (path === '/order') {
+          ctx.waitUntil(trackVisit(env, request));
           const settings = await getSettings(env);
           return pageOrder(env, settings);
         }
-        if (path === '/status') return pageStatus();
-        if (path === '/docs') return pageDocs(request);
+        if (path === '/status') { ctx.waitUntil(trackVisit(env, request)); return pageStatus(); }
+        if (path === '/docs') { ctx.waitUntil(trackVisit(env, request)); return pageDocs(request); }
         if (path === '/admin') return pageAdmin();
       }
 
@@ -1112,6 +1153,7 @@ export default {
       if (path === '/api/order' && method === 'GET') return apiOrderGet(request, env);
       if (path === '/api/redeem' && method === 'POST') return apiRedeem(request, env);
       if (path === '/api/status' && method === 'GET') return apiStatus(request, env);
+      if (path === '/api/track' && method === 'GET') { ctx.waitUntil(trackVisit(env, request)); return R(200, { ok: true }); }
 
       /* 管理 API */
       if (path.startsWith('/api/admin/')) return handleAdmin(request, env, path);
