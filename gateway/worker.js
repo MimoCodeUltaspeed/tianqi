@@ -67,6 +67,15 @@ const MODEL_MULT = {
   'GLM-5': 20,            // ¥4/¥18     → ≈¥7.5
   'GLM-5.1': 26,          // ¥6/¥24     → ≈¥10.5
   'GLM-5.3': 32,          // ¥8/¥28     → ≈¥13
+  /* —— 小米 MiMo（单价 元/百万 tokens：入/出/缓存命中）——
+   * 混合成本按入:出=3:1；毛利 = (倍率×0.59 − 混合成本) ÷ 倍率×0.59
+   * 兜底(priority ×4 / flagship ×8)对 pro/ultraspeed 会亏本，必须用专属值 */
+  'mimo-v2.6-flash': 5,            // ¥1/¥2/¥0.02     → 混合¥1.25 → 毛利58%
+  'xiaomi/mimo-v2.6-flash': 5,     // 带前缀别名（客户端内置列表写法）
+  'mimo-v2.6-pro': 13,             // ¥3/¥6/¥0.025    → 混合¥3.75 → 毛利51%
+  'xiaomi/mimo-v2.6-pro': 13,
+  'mimo-v2.6-pro-ultraspeed': 100, // ¥30/¥60/¥0.25   → 混合¥37.5 → 毛利36%（=GLM-5水平）
+  'xiaomi/mimo-v2.6-pro-ultraspeed': 100,
 };
 /* 档位默认倍率（新模型未在 MODEL_MULT 列出时的兜底） */
 const TIER_MULT = { standard: 1, priority: 4, flagship: 8 };
@@ -310,7 +319,7 @@ function pageSubscribe(env, settings) {
     '<table><tr><th>套餐</th><th>价格</th><th>每月额度</th></tr>' + rows + '</table>' +
     '<p class="note" style="margin-top:14px">* 1AP = 100,000 tokens（10 万 tokens），额度每 30 天自动刷新。' +
     '<b>每个模型有专属扣费倍率</b>：免费模型（GLM-4.7-Flash 等 6 款）一律 ×1，1 token 扣 1 token；' +
-    '付费模型按上游进货成本单独定比（×3 起，最高 ×32），每款倍率见「API 文档」页模型列表或 /v1/models 的 multiplier 字段。</p></div>' +
+    '付费模型按上游进货成本单独定比（×3 起，最高 ×100），每款倍率见「API 文档」页模型列表或 /v1/models 的 multiplier 字段。</p></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">订阅四步走</h2>' +
     '<div class="grid3">' +
     '<div class="card"><p class="k">01</p><p>扫码支付对应档位金额</p></div>' +
@@ -504,7 +513,7 @@ function pageDocs(request) {
     '    "messages": [{"role": "user", "content": "你好"}]\n' +
     '  }\'' +
     '</div>' +
-    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>每个模型有专属扣费倍率</b>（免费模型一律 ×1，付费模型按上游成本 ×3~×32，见上方模型列表与 /v1/models 的 multiplier 字段）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
+    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>每个模型有专属扣费倍率</b>（免费模型一律 ×1，付费模型按上游成本 ×3~×100，见上方模型列表与 /v1/models 的 multiplier 字段）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
     '</div>' +
     '</section></div>' +
     '<script>fetch("/v1/models").then(function(r){return r.json()}).then(function(j){' +
