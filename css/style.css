@@ -576,8 +576,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 
 /* 价格卡右上角大插画（MiMo 风线稿） */
 .plan-icon {
-  position: absolute; top: 6px; right: 8px;
-  width: 124px;
+  position: absolute; top: 4px; right: 6px;
+  width: 140px;
   filter: drop-shadow(0 8px 22px rgba(91, 140, 255, 0.3));
   transition: transform 0.35s ease;
   user-select: none; pointer-events: none;
