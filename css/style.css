@@ -574,15 +574,19 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 .plan-name { font-size: 1.2rem; font-weight: 900; margin-bottom: 4px; }
 
-/* 价格卡右上角档位图标 */
+/* 价格卡右上角大插画（MiMo 风线稿） */
 .plan-icon {
-  position: absolute; top: 16px; right: 18px;
-  font-size: 1.55rem; line-height: 1;
-  filter: drop-shadow(0 4px 14px rgba(91, 140, 255, 0.4));
-  transition: transform 0.3s ease;
+  position: absolute; top: 6px; right: 8px;
+  width: 124px;
+  filter: drop-shadow(0 8px 22px rgba(91, 140, 255, 0.3));
+  transition: transform 0.35s ease;
   user-select: none; pointer-events: none;
 }
-.price-card:hover .plan-icon { transform: scale(1.15) rotate(-8deg); }
+.plan-icon svg { display: block; width: 100%; height: auto; }
+.price-card:hover .plan-icon { transform: scale(1.06) rotate(-4deg); }
+@media (max-width: 760px) {
+  .plan-icon { width: 92px; opacity: 0.85; }
+}
 .plan-free {
   display: inline-block;
   font-family: var(--font-en);
