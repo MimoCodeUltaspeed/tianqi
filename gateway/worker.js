@@ -79,6 +79,42 @@ const MODEL_MULT = {
   /* —— 硅基流动免费模型（上游 ¥0，档位提升仅作套餐权益，扣费仍 ×1）—— */
   'deepseek-ai/DeepSeek-R1-0528-Qwen3-8B': 1, // 优先档（从标准档抽出）
   'Qwen/Qwen3-VL-8B-Thinking': 1,             // 优先档（从标准档抽出）
+  'XingChenAGI/Xing4.1-Preview': 1,           // 天翼AI · 上游永久免费（含缓存）
+  /* —— 硅基流动扩展（2026-12 · 价格=硅基流动标价，混合成本按入:出=3:1，倍率=round(成本÷0.236)，毛利≈60%）—— */
+  /* 优先档 · 低价（混合 ¥1.1~2.25/百万） */
+  'Qwen/Qwen3-Coder-30B-A3B-Instruct': 5,     // ¥0.7/¥2.8 → ¥1.225
+  'Qwen/Qwen3-30B-A3B-Instruct-2507': 5,      // ¥0.7/¥2.8 → ¥1.225
+  'Qwen/Qwen3-VL-30B-A3B-Instruct': 5,        // ¥0.7/¥2.8 → ¥1.225
+  'Qwen/Qwen3-Omni-30B-A3B-Instruct': 5,      // ¥0.7/¥2.8 → ¥1.225
+  'Qwen/Qwen3-Omni-30B-A3B-Thinking': 5,      // ¥0.7/¥2.8 → ¥1.225
+  'Qwen/Qwen3.5-35B-A3B': 5,                  // ¥0.4/¥3.2 → ¥1.10
+  'Qwen/Qwen3.5-9B': 6,                       // ¥0.5/¥4 → ¥1.375
+  'zai-org/GLM-5.3-Flash': 6,                 // ¥0.8/¥2.8 → ¥1.30
+  'Qwen/Qwen3.5-27B': 7,                      // ¥0.6/¥4.8 → ¥1.65
+  'Qwen/Qwen3-32B': 7,                        // ¥1/¥4 → ¥1.75
+  'Qwen/Qwen3-VL-32B-Instruct': 7,            // ¥1/¥4 → ¥1.75
+  'inclusionAI/Ling-flash-2.0': 7,             // ¥1/¥4 → ¥1.75
+  'THUDM/GLM-4-32B-0414': 8,                  // ¥1.89/¥1.89 → ¥1.89
+  'ByteDance-Seed/Seed-OSS-36B-Instruct': 9,  // ¥1.5/¥4 → ¥2.125
+  'zai-org/GLM-4.5-Air': 10,                  // ¥1/¥6 → ¥2.25
+  /* 优先档 · 中价（混合 ¥3.25~6.75/百万） */
+  'Qwen/Qwen3-VL-32B-Thinking': 14,           // ¥1/¥10 → ¥3.25
+  'deepseek-ai/DeepSeek-V3': 15,               // ¥2/¥8 → ¥3.50
+  'deepseek-ai/DeepSeek-V4.1-Flash': 15,       // 峰¥2/¥8 → ¥3.50（按峰价定，谷价更赚）
+  'Qwen/Qwen3.6-35B-A3B': 17,                 // ¥1.8/¥10.8 → ¥4.05
+  'deepseek-ai/DeepSeek-V3.2': 19,             // ¥4/¥6 → ¥4.50
+  'deepseek-ai/DeepSeek-V4-Flash': 19,         // 峰¥3/¥9 → ¥4.50
+  'Qwen/Qwen3.8-27B': 22,                     // ¥3/¥12 → ¥5.25
+  'Qwen/Qwen3.6-27B': 29,                     // ¥3/¥18 → ¥6.75
+  /* 旗舰档（混合 ¥6~15/百万） */
+  'deepseek-ai/DeepSeek-V3.1-Terminus': 25,    // ¥4/¥12 → ¥6.00
+  'deepseek-ai/DeepSeek-R1': 30,               // ¥4/¥16 → ¥7.00
+  'meituan-longcat/LongCat-2.0': 37,           // ¥5/¥20 → ¥8.75
+  'moonshotai/Kimi-K2.7-Code': 49,             // ¥6.5/¥27 → ¥11.625
+  'Pro/moonshotai/Kimi-K2.6': 49,              // ¥6.5/¥27 → ¥11.625（Pro 专享推理通道）
+  'zai-org/GLM-5.3': 55,                      // ¥8/¥28 → ¥13.00
+  'zai-org/GLM-5.2': 55,                      // ¥8/¥28 → ¥13.00
+  'deepseek-ai/DeepSeek-V4-Pro': 64,           // ¥12/¥24 → ¥15.00（官方直连 deepseek-v4-pro 仅 ×24，此处为备用上游）
 };
 /* 档位默认倍率（新模型未在 MODEL_MULT 列出时的兜底） */
 const TIER_MULT = { standard: 1, priority: 4, flagship: 8 };
@@ -346,8 +382,8 @@ function pageSubscribe(env, settings) {
     '<div class="card"><h2 class="st">套餐一览</h2>' +
     '<table><tr><th>套餐</th><th>价格</th><th>每月额度</th></tr>' + rows + '</table>' +
     '<p class="note" style="margin-top:14px">* 1AP = 100,000 tokens（10 万 tokens），额度每 30 天自动刷新。' +
-    '<b>每个模型有专属扣费倍率</b>：免费模型（GLM-4.7-Flash 等 6 款）一律 ×1，1 token 扣 1 token；' +
-    '付费模型按上游进货成本单独定比（×3 起，最高 ×100），每款倍率见「API 文档」页模型列表或 /v1/models 的 multiplier 字段。</p></div>' +
+    '<b>每个模型有专属扣费倍率</b>：免费模型（GLM-4.7-Flash、Qwen3-8B 等 16 款）一律 ×1，1 token 扣 1 token；' +
+    '付费模型按上游进货成本单独定比（×5 起，最高 ×100），每款倍率见「API 文档」页模型列表或 /v1/models 的 multiplier 字段。</p></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">订阅四步走</h2>' +
     '<div class="grid3">' +
     '<div class="card"><p class="k">01</p><p>扫码支付对应档位金额</p></div>' +
@@ -542,7 +578,7 @@ function pageDocs(request) {
     '    "messages": [{"role": "user", "content": "你好"}]\n' +
     '  }\'' +
     '</div>' +
-    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>每个模型有专属扣费倍率</b>（免费模型一律 ×1，付费模型按上游成本 ×3~×100，见上方模型列表与 /v1/models 的 multiplier 字段）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
+    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>每个模型有专属扣费倍率</b>（免费模型一律 ×1，付费模型按上游成本 ×5~×100，见上方模型列表与 /v1/models 的 multiplier 字段）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
     '</div>' +
     '</section></div>' +
     '<script>fetch("/v1/models").then(function(r){return r.json()}).then(function(j){' +
@@ -739,7 +775,8 @@ async function apiModels(env, request) {
   const authKey = auth.replace(/^Bearer\s+/i, '').trim();
   if (authKey) {
     const krow = await env.DB.prepare('SELECT plan FROM keys WHERE key=?').bind(authKey).first();
-    if (krow) tiers = planTiers(krow.plan);
+    if (!krow) return errR(401, 'API Key 无效', 'auth_error');
+    tiers = planTiers(krow.plan);
   }
   const map = new Map();
   for (const c of chans) {

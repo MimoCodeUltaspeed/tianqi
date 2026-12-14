@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>天启完全指南：定价 · 模型清单 · 调用方法 · 常见问题 — TianQi</title>
-  <meta name="description" content="关于天启的一切：六档套餐定价、25 个模型与扣费倍率、curl/Python/Node 调用示例、桌面端接入、下单付款流程与 FAQ。1AP=10万 tokens，注册送 1000 万。" />
+  <meta name="description" content="关于天启的一切：六档套餐定价、57 个模型与扣费倍率、curl/Python/Node 调用示例、桌面端接入、下单付款流程与 FAQ。1AP=10万 tokens，注册送 1000 万。" />
   <link rel="icon" href="favicon.ico" type="image/x-icon" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -100,13 +100,13 @@
     <h1>天启<span class="grad">完全指南</span><br />定价 · 模型 · 调用方法 · 常见问题</h1>
     <p class="en">TIANQI API GATEWAY — EVERYTHING YOU NEED TO KNOW</p>
     <p class="sub">
-      一篇讲完关于天启的所有事：我们是谁、六档套餐怎么选、25 个模型分别花多少钱、
+      一篇讲完关于天启的所有事：我们是谁、六档套餐怎么选、57 个模型分别花多少钱、
       怎么用 curl / Python / Node / 桌面端把它跑起来、付款后多久拿到 Key、出问题找谁。
       全部基于线上真实数据，读完即可上手。
     </p>
     <div class="hero-steps">
       <span>🚀 注册送 1000 万 tokens</span>
-      <span>🔑 一个 Key · 25 个模型</span>
+      <span>🔑 一个 Key · 57 个模型</span>
       <span>🧮 每款模型独立扣费倍率</span>
       <span>🖥️ 桌面端 128K 上下文</span>
       <span>🔌 OpenAI 兼容 · 三行接入</span>
@@ -125,7 +125,7 @@
         <a href="#what"><span>01</span>天启是什么</a>
         <a href="#why"><span>02</span>为什么选天启</a>
         <a href="#pricing"><span>03</span>完整定价与额度规则</a>
-        <a href="#models"><span>04</span>25 个模型全清单</a>
+        <a href="#models"><span>04</span>57 个模型全清单</a>
         <a href="#mult"><span>05</span>扣费倍率机制</a>
         <a href="#api"><span>06</span>调用方法（含代码）</a>
         <a href="#desktop"><span>07</span>桌面客户端接入</a>
@@ -155,8 +155,8 @@
       </p>
       <h3>形态二：API 聚合网关</h3>
       <p>
-        一个 Base URL、一把 Key，通吃 <b>25 个模型</b>——智谱 GLM 免费系、小米 MiMo v2.6 全系、
-        DeepSeek Flash 与 V4-Pro、通义 Qwen 全家桶、腾讯混元、OCR 视觉模型……
+        一个 Base URL、一把 Key，通吃 <b>57 个模型</b>——智谱 GLM 免费系、小米 MiMo v2.6 全系、
+        DeepSeek V3/V4 全系、通义 Qwen 全家桶、Kimi K2.7、GLM-5.x、字节 Seed、美团 LongCat、腾讯混元、OCR 视觉模型……
         上游来自 <b>4 家供应商</b>（智谱 / 小米 / DeepSeek / 硅基流动），
         我们统一鉴权、统一计量、统一定价，你只管调用。
       </p>
@@ -176,18 +176,18 @@
       <ul class="list">
         <li>
           <b>① 注册送 1000 万 tokens，免费档按月刷新。</b>
-          星火免费档 ¥0，每月 100AP（=1000 万 tokens），15 个模型随便用，
+          星火免费档 ¥0，每月 100AP（=1000 万 tokens），16 个模型随便用，
           不绑卡、不过期、每月重置。够你把一个项目从脚手架写到上线。
         </li>
         <li>
-          <b>② 一个 Key 通吃 25 个模型。</b>
+          <b>② 一个 Key 通吃 57 个模型。</b>
           免费 GLM、MiMo-pro、DeepSeek-V4-Pro、Qwen、混元、OCR……
           换模型只改一个参数，不用注册五个平台、充五笔钱、管五把 Key。
         </li>
         <li>
           <b>③ 价格透明到每一款模型。</b>
           每个模型都有<b>专属扣费倍率</b>：免费模型一律 ×1，付费模型按上游进货成本
-          单独定比（×3 ~ ×100）。倍率写死在系统里，<span class="mono">/v1/models</span>
+          单独定比（×5 ~ ×100）。倍率写死在系统里，<span class="mono">/v1/models</span>
           接口直接返回，不存在「用得越多越亏」的暗坑。
         </li>
         <li>
@@ -254,14 +254,14 @@
   <section class="sect wrap" id="models">
     <div class="card">
       <p class="k">04 / MODELS</p>
-      <h2>25 个模型全清单</h2>
+      <h2>57 个模型全清单</h2>
       <p>
-        当前接入 <b>4 家上游、25 个模型</b>（含带前缀别名），按三档通道开放。
+        当前接入 <b>4 家上游、57 个模型</b>（含带前缀别名），按三档通道开放。
         实时清单以 <span class="mono">GET /v1/models</span> 返回为准（每个条目带
         <span class="mono">owned_by</span>（档位）与 <span class="mono">multiplier</span>（倍率）字段）。
       </p>
 
-      <h3><span class="tag std">标准档 · 15 个 · 全部 ×1</span> 星火 / 流萤可用</h3>
+      <h3><span class="tag std">标准档 · 16 个 · 全部 ×1</span> 星火 / 流萤可用</h3>
       <table>
         <thead><tr><th>模型 ID</th><th>上游</th><th>倍率</th><th>说明</th></tr></thead>
         <tbody>
@@ -280,10 +280,11 @@
           <tr><td class="mono">deepseek-ai/DeepSeek-OCR</td><td>硅基流动</td><td class="mono">×1</td><td>免费 OCR 视觉</td></tr>
           <tr><td class="mono">PaddlePaddle/PaddleOCR-VL-1.5</td><td>硅基流动</td><td class="mono">×1</td><td>免费文档识别</td></tr>
           <tr><td class="mono">Qwen/Qwen3-VL-8B-Instruct</td><td>硅基流动</td><td class="mono">×1</td><td>免费视觉指令</td></tr>
+          <tr><td class="mono">XingChenAGI/Xing4.1-Preview</td><td>硅基流动</td><td class="mono">×1</td><td>免费新上线（天翼AI，缓存也免费）</td></tr>
         </tbody>
       </table>
 
-      <h3><span class="tag pri">优先档 · 7 个</span> 曜日及以上可用</h3>
+      <h3><span class="tag pri">优先档 · 30 个</span> 曜日及以上可用</h3>
       <table>
         <thead><tr><th>模型 ID</th><th>上游</th><th>倍率</th><th>单价参考（入/出 元/百万）</th></tr></thead>
         <tbody>
@@ -294,20 +295,52 @@
           <tr><td class="mono">deepseek-flash</td><td>DeepSeek</td><td class="mono">×8</td><td class="mono">¥1~2 / ¥4~8（闲/峰）</td></tr>
           <tr><td class="mono">deepseek-ai/DeepSeek-R1-0528-Qwen3-8B</td><td>硅基流动</td><td class="mono">×1</td><td>免费推理模型（优先档权益）</td></tr>
           <tr><td class="mono">Qwen/Qwen3-VL-8B-Thinking</td><td>硅基流动</td><td class="mono">×1</td><td>免费视觉思考（优先档权益）</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-Coder-30B-A3B-Instruct</td><td>硅基流动</td><td class="mono">×5</td><td class="mono">¥0.7 / ¥2.8 · 代码特化</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-30B-A3B-Instruct-2507</td><td>硅基流动</td><td class="mono">×5</td><td class="mono">¥0.7 / ¥2.8</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-VL-30B-A3B-Instruct</td><td>硅基流动</td><td class="mono">×5</td><td class="mono">¥0.7 / ¥2.8 · 视觉</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-Omni-30B-A3B-Instruct</td><td>硅基流动</td><td class="mono">×5</td><td class="mono">¥0.7 / ¥2.8 · 全模态</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-Omni-30B-A3B-Thinking</td><td>硅基流动</td><td class="mono">×5</td><td class="mono">¥0.7 / ¥2.8 · 全模态思考</td></tr>
+          <tr><td class="mono">Qwen/Qwen3.5-35B-A3B</td><td>硅基流动</td><td class="mono">×5</td><td class="mono">¥0.4 / ¥3.2</td></tr>
+          <tr><td class="mono">Qwen/Qwen3.5-9B</td><td>硅基流动</td><td class="mono">×6</td><td class="mono">¥0.5 / ¥4</td></tr>
+          <tr><td class="mono">zai-org/GLM-5.3-Flash</td><td>硅基流动</td><td class="mono">×6</td><td class="mono">¥0.8 / ¥2.8 · 智谱新免费系接棒</td></tr>
+          <tr><td class="mono">Qwen/Qwen3.5-27B</td><td>硅基流动</td><td class="mono">×7</td><td class="mono">¥0.6 / ¥4.8</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-32B</td><td>硅基流动</td><td class="mono">×7</td><td class="mono">¥1 / ¥4</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-VL-32B-Instruct</td><td>硅基流动</td><td class="mono">×7</td><td class="mono">¥1 / ¥4 · 视觉</td></tr>
+          <tr><td class="mono">inclusionAI/Ling-flash-2.0</td><td>硅基流动</td><td class="mono">×7</td><td class="mono">¥1 / ¥4 · 蚂蚁百灵</td></tr>
+          <tr><td class="mono">THUDM/GLM-4-32B-0414</td><td>硅基流动</td><td class="mono">×8</td><td class="mono">¥1.89 / ¥1.89</td></tr>
+          <tr><td class="mono">ByteDance-Seed/Seed-OSS-36B-Instruct</td><td>硅基流动</td><td class="mono">×9</td><td class="mono">¥1.5 / ¥4 · 字节开源</td></tr>
+          <tr><td class="mono">zai-org/GLM-4.5-Air</td><td>硅基流动</td><td class="mono">×10</td><td class="mono">¥1 / ¥6</td></tr>
+          <tr><td class="mono">Qwen/Qwen3-VL-32B-Thinking</td><td>硅基流动</td><td class="mono">×14</td><td class="mono">¥1 / ¥10 · 视觉思考</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-V3</td><td>硅基流动</td><td class="mono">×15</td><td class="mono">¥2 / ¥8</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-V4.1-Flash</td><td>硅基流动</td><td class="mono">×15</td><td class="mono">¥2 / ¥8（峰）· 最新 Flash</td></tr>
+          <tr><td class="mono">Qwen/Qwen3.6-35B-A3B</td><td>硅基流动</td><td class="mono">×17</td><td class="mono">¥1.8 / ¥10.8</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-V3.2</td><td>硅基流动</td><td class="mono">×19</td><td class="mono">¥4 / ¥6 · 高性价比推理</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-V4-Flash</td><td>硅基流动</td><td class="mono">×19</td><td class="mono">¥3 / ¥9（峰）</td></tr>
+          <tr><td class="mono">Qwen/Qwen3.8-27B</td><td>硅基流动</td><td class="mono">×22</td><td class="mono">¥3 / ¥12 · Qwen 最新</td></tr>
+          <tr><td class="mono">Qwen/Qwen3.6-27B</td><td>硅基流动</td><td class="mono">×29</td><td class="mono">¥3 / ¥18</td></tr>
         </tbody>
       </table>
 
-      <h3><span class="tag fla">旗舰档 · 3 个</span> 星河及以上可用</h3>
+      <h3><span class="tag fla">旗舰档 · 11 个</span> 星河及以上可用</h3>
       <table>
         <thead><tr><th>模型 ID</th><th>上游</th><th>倍率</th><th>单价参考（入/出 元/百万）</th></tr></thead>
         <tbody>
           <tr><td class="mono">mimo-v2.6-pro-ultraspeed</td><td>小米 MiMo</td><td class="mono">×100</td><td class="mono">¥30 / ¥60（极速旗舰）</td></tr>
           <tr><td class="mono">xiaomi/mimo-v2.6-pro-ultraspeed</td><td>小米 MiMo</td><td class="mono">×100</td><td>带前缀别名，等价于上行</td></tr>
           <tr><td class="mono">deepseek-v4-pro</td><td>DeepSeek</td><td class="mono">×24</td><td class="mono">¥4.5 / ¥13.5</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-V3.1-Terminus</td><td>硅基流动</td><td class="mono">×25</td><td class="mono">¥4 / ¥12</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-R1</td><td>硅基流动</td><td class="mono">×30</td><td class="mono">¥4 / ¥16 · 深度推理</td></tr>
+          <tr><td class="mono">meituan-longcat/LongCat-2.0</td><td>硅基流动</td><td class="mono">×37</td><td class="mono">¥5 / ¥20 · 美团旗舰</td></tr>
+          <tr><td class="mono">moonshotai/Kimi-K2.7-Code</td><td>硅基流动</td><td class="mono">×49</td><td class="mono">¥6.5 / ¥27 · 代码旗舰</td></tr>
+          <tr><td class="mono">Pro/moonshotai/Kimi-K2.6</td><td>硅基流动</td><td class="mono">×49</td><td class="mono">¥6.5 / ¥27 · Pro 推理通道</td></tr>
+          <tr><td class="mono">zai-org/GLM-5.3</td><td>硅基流动</td><td class="mono">×55</td><td class="mono">¥8 / ¥28</td></tr>
+          <tr><td class="mono">zai-org/GLM-5.2</td><td>硅基流动</td><td class="mono">×55</td><td class="mono">¥8 / ¥28</td></tr>
+          <tr><td class="mono">deepseek-ai/DeepSeek-V4-Pro</td><td>硅基流动</td><td class="mono">×64</td><td class="mono">¥12 / ¥24 · 备用上游（官方直连 ×24 更便宜）</td></tr>
         </tbody>
       </table>
       <p class="note">
-        模型持续接入中：SiliconFlow 的 14 个零价模型已上线 11 个对话款，阿里百炼、
+        模型持续接入中：硅基流动全量对话模型已上线（本轮新增 32 款：DeepSeek V3/V4 系、GLM-5.x、
+        Kimi K2.7、Qwen3.5/3.6/3.8、字节 Seed、美团 LongCat 等），阿里百炼、
         腾讯 TokenHub、火山豆包等免费额度平台也在排队接入——免费档只会越来越厚。
       </p>
     </div>
@@ -327,8 +360,8 @@
 倍率取值：  MODEL_MULT 专属表优先 → 无专属值时按档位兜底（标准 ×1 / 优先 ×4 / 旗舰 ×8）
 定价依据：  付费模型倍率 = 上游混合成本（入:出 ≈ 3:1）÷ ¥0.59/百万 售价基准 ÷ 目标毛利</div>
       <ul class="list">
-        <li><b>免费模型一律 ×1</b>：上游不收我们钱，就不收你钱。15 个标准档模型全是 ×1。</li>
-        <li><b>付费模型 ×3 ~ ×100</b>：按进货成本定比，成本越高倍率越高，保证每一档都有合理毛利、也不会让你当冤大头。</li>
+        <li><b>免费模型一律 ×1</b>：上游不收我们钱，就不收你钱。16 个标准档模型全是 ×1。</li>
+        <li><b>付费模型 ×5 ~ ×100</b>：按进货成本定比，成本越高倍率越高，保证每一档都有合理毛利、也不会让你当冤大头。</li>
         <li><b>倍率公开可查</b>：<span class="mono">GET /v1/models</span> 每个模型带 <span class="mono">multiplier</span> 字段；文档页、订阅页、官网定价注释都写明规则。</li>
         <li><b>实测分毫不差</b>：例如调用 <span class="mono">mimo-v2.6-pro</span> 返回 26 tokens，额度实扣 338 = 26 × 13，一分不多一分不少。</li>
       </ul>
@@ -442,7 +475,7 @@ for chunk in stream:
       <h2>桌面客户端接入（3 步）</h2>
       <ol class="list">
         <li>打开天启 → 左侧 <b>「API 接入」</b> → 选 <b>「外部 OpenAI 兼容」</b>；</li>
-        <li>接口地址填 <span class="mono">https://api.tianqi-agent.com</span>，Key 粘贴你的 <span class="mono">sk-tq-…</span>，模型从下拉列表选（列表启动时自动从网关拉取，<b>25 个模型实时同步</b>，不用手填）；</li>
+        <li>接口地址填 <span class="mono">https://api.tianqi-agent.com</span>，Key 粘贴你的 <span class="mono">sk-tq-…</span>，模型从下拉列表选（列表启动时自动从网关拉取，<b>57 个模型实时同步</b>，不用手填）；</li>
         <li>保存即可使用，额度在官网「额度」页实时可查。</li>
       </ol>
       <ul class="list">
@@ -492,7 +525,7 @@ for chunk in stream:
       <h2>常见问题</h2>
 
       <h3>Q1：星火免费档是真的免费吗？有什么坑？</h3>
-      <p>真免费。¥0，每月 100AP（1000 万 tokens），15 个 ×1 模型随便用，不绑卡、每月自动重置。唯一的「限制」是只能用标准档模型——优先/旗舰档需要升级套餐，这是商业模式本身，写在明面上。</p>
+      <p>真免费。¥0，每月 100AP（1000 万 tokens），16 个 ×1 模型随便用，不绑卡、每月自动重置。唯一的「限制」是只能用标准档模型——优先/旗舰档需要升级套餐，这是商业模式本身，写在明面上。</p>
 
       <h3>Q2：1AP 到底是多少？我怎么换算？</h3>
       <p>1AP = 100,000 tokens。星火 100AP = 1000 万 tokens，无穷 9000AP = 9 亿 tokens。实际扣费 = 模型返回的 tokens × 该模型倍率，免费模型 ×1 即所见即所得；付费模型倍率高，扣得快，调用前看一眼 <span class="mono">/v1/models</span> 的 <span class="mono">multiplier</span> 字段心里就有数。</p>
