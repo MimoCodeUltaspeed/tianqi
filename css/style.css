@@ -573,6 +573,16 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   white-space: nowrap;
 }
 .plan-name { font-size: 1.2rem; font-weight: 900; margin-bottom: 4px; }
+
+/* 价格卡右上角档位图标 */
+.plan-icon {
+  position: absolute; top: 16px; right: 18px;
+  font-size: 1.55rem; line-height: 1;
+  filter: drop-shadow(0 4px 14px rgba(91, 140, 255, 0.4));
+  transition: transform 0.3s ease;
+  user-select: none; pointer-events: none;
+}
+.price-card:hover .plan-icon { transform: scale(1.15) rotate(-8deg); }
 .plan-free {
   display: inline-block;
   font-family: var(--font-en);
