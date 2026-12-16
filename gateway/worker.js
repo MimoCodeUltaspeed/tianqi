@@ -31,6 +31,9 @@ const PLANS = {
   galaxy: { id: 'galaxy', name: '星河', en: 'Galaxy', ap: 2000, price: '158.6' },
   universe: { id: 'universe', name: '寰宇', en: 'Universe', ap: 5000, price: '335.8' },
   infinite: { id: 'infinite', name: '无穷', en: 'Infinite', ap: 9000, price: '528.8' },
+  /* 星耀计划：送 100 亿 tokens 活动套餐（100 人 × 1 亿），一次性额度不刷新，
+   * 仅限 ×1 免费模型；hidden = 不出现在订阅/下单页，仅管理后台与兑换码可用 */
+  xingyao: { id: 'xingyao', name: '星耀', en: 'Nova', ap: 1000, price: '0', once: true, hidden: true },
 };
 
 /* AP → 人类可读 token 数（1AP = 10 万 tokens） */
@@ -363,7 +366,7 @@ function pageHome(request) {
 }
 
 function pageSubscribe(env, settings) {
-  const rows = Object.values(PLANS).map((p) =>
+  const rows = Object.values(PLANS).filter((p) => !p.hidden).map((p) =>
     '<tr><td style="color:var(--tx);font-weight:700">' + p.name + ' ' + (p.id === 'spark' ? '<span class="tag" style="border-color:rgba(52,211,153,.4);color:#57e0ae">Free</span>' : '') + '</td>' +
     '<td class="mono">¥' + p.price + '/月</td>' +
     '<td class="mono">' + p.ap + 'AP <span class="note">(' + apToTokens(p.ap) + ' tokens)</span></td>' +
@@ -445,7 +448,7 @@ function pageRedeem() {
 
 function pageOrder(env, settings) {
   const paidPlans = Object.values(PLANS)
-    .filter((p) => p.id !== 'spark')
+    .filter((p) => p.id !== 'spark' && !p.hidden)
     .map((p) => '<option value="' + p.id + '">' + p.name + ' · ¥' + p.price + '/月 · ' + p.ap + 'AP（' + apToTokens(p.ap) + '）</option>')
     .join('');
   const wechat = settings.wechatQr ? '<img src="' + settings.wechatQr + '" alt="微信收款码">' : '<div class="qrbox">微信收款码<small>管理员后台上传后显示</small></div>';
@@ -540,8 +543,8 @@ function pageStatus() {
     'var d=x.j, pct=Math.min(100,Math.round(d.used/d.quota*100));' +
     'out.innerHTML="<p>套餐：<b>"+d.plan_name+"</b>（"+d.plan_en+"）· 状态：<b class="+(d.status==="active"?"ok>正常":"bad>已停用")+"</b></p>"+' +
     '"<div class=bar><i style=width:"+pct+"%></i></div>"+' +
-    '"<p class=note>本月已用 "+(d.used/100000).toFixed(3)+"AP / 共 "+d.quota_ap+"AP（"+pct+"%）</p>"+' +
-    '"<p class=note>额度刷新："+new Date(d.resets_at).toLocaleString()+"</p>";' +
+    '"<p class=note>"+(d.once?"已用 ":"本月已用 ")+(d.used/100000).toFixed(3)+"AP / 共 "+d.quota_ap+"AP（"+pct+"%）</p>"+' +
+    '"<p class=note>"+(d.once?"星耀计划一次性额度 · 用完为止，不自动刷新":"额度刷新："+new Date(d.resets_at).toLocaleString())+"</p>";' +
     '});' +
     '});' +
     '</script>'
@@ -621,7 +624,7 @@ function pageAdmin() {
     '</div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">生成兑换码</h2>' +
     '<div class="grid3">' +
-    '<div><label>套餐</label><select id="gplan">' + Object.values(PLANS).map((p) => '<option value="' + p.id + '">' + p.name + '（' + p.ap + 'AP）</option>').join('') + '</select></div>' +
+    '<div><label>套餐</label><select id="gplan">' + Object.values(PLANS).map((p) => '<option value="' + p.id + '">' + p.name + (p.once ? ' ⭐活动' : '') + '（' + p.ap + 'AP）</option>').join('') + '</select></div>' +
     '<div><label>数量</label><input id="gcount" type="number" value="5" min="1" max="100"></div>' +
     '<div><label>&nbsp;</label><button class="btn btn-s" id="gbtn" style="width:100%;padding:.7em 0">生成</button></div>' +
     '</div>' +
@@ -660,7 +663,7 @@ function pageAdmin() {
     '});' +
     'loadChannels();loadCodes();loadKeys();loadSettings();loadOrders();' +
     '}' +
-    'function loadOrders(){api("/api/admin/orders").then(function(x){if(x.s!==200)return;var os=x.j.orders||[];window.__orders=os;if(!os.length){document.getElementById("olist").innerHTML="<p class=note>暂无订单——买家在官网「下单」页提交后会出现在这里</p>";return}var h="<table><tr><th>订单号</th><th>套餐</th><th>金额</th><th>联系方式</th><th>备注</th><th>状态</th><th>时间</th><th></th></tr>";os.forEach(function(o,i){var st=o.status==="pending"?"<span class=warn>待确认</span>":o.status==="paid"?"<span class=ok>已发 Key</span>":"<span class=bad>已拒绝</span>";h+="<tr><td class=mono>"+esc(o.order_no)+"</td><td>"+esc(o.plan)+"</td><td>¥"+esc(o.price)+"</td><td>"+esc(o.contact)+"</td><td>"+esc(o.note)+"</td><td>"+st+"</td><td>"+ts(o.created_at)+"</td><td>";if(o.status==="pending"){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px;margin-right:6px onclick=odoIdx("+i+",1)>✓ 确认收款</button><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=odoIdx("+i+",2)>拒绝</button>"}else if(o.status==="paid"&&o.key){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ckeyIdx("+i+")>复制 Key</button>"}h+="</td></tr>"});h+="</table>";document.getElementById("olist").innerHTML=h;});}' +
+    'function loadOrders(){api("/api/admin/orders").then(function(x){if(x.s!==200)return;var os=x.j.orders||[];window.__orders=os;if(!os.length){document.getElementById("olist").innerHTML="<p class=note>暂无订单——买家在官网「下单」页提交后会出现在这里</p>";return}var h="<table><tr><th>订单号</th><th>套餐</th><th>金额</th><th>联系方式</th><th>备注</th><th>状态</th><th>时间</th><th></th></tr>";os.forEach(function(o,i){var st=o.status==="pending"?"<span class=warn>待确认</span>":o.status==="paid"?"<span class=ok>已发 Key</span>":"<span class=bad>已拒绝</span>";h+="<tr><td class=mono>"+esc(o.order_no)+"</td><td>"+esc(PN[o.plan]||o.plan)+"</td><td>¥"+esc(o.price)+"</td><td>"+esc(o.contact)+"</td><td>"+esc(o.note)+"</td><td>"+st+"</td><td>"+ts(o.created_at)+"</td><td>";if(o.status==="pending"){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px;margin-right:6px onclick=odoIdx("+i+",1)>✓ 确认收款</button><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=odoIdx("+i+",2)>拒绝</button>"}else if(o.status==="paid"&&o.key){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ckeyIdx("+i+")>复制 Key</button>"}h+="</td></tr>"});h+="</table>";document.getElementById("olist").innerHTML=h;});}' +
     'window.odoIdx=function(i,act){var o=(window.__orders||[])[i];if(!o)return;var a=act===1?"confirm":"reject";if(a==="confirm"&&!confirm("确认已收到 ¥"+o.price+"（套餐 "+o.plan+"）？\\n确认后自动生成 API Key 并展示给买家"))return;if(a==="reject"&&!confirm("拒绝该订单？"))return;api("/api/admin/order-do",{method:"POST",body:{no:o.order_no,action:a}}).then(function(x){if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"操作失败");return}loadOrders()})};' +
     'window.ckeyIdx=function(i){var o=(window.__orders||[])[i];if(!o||!o.key)return;var ta=document.createElement("textarea");ta.value=o.key;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove();alert("API Key 已复制，发给买家即可")};' +
     'function loadChannels(){api("/api/admin/channels").then(function(x){' +
@@ -683,14 +686,15 @@ function pageAdmin() {
     'loadCodes();' +
     '});' +
     '});' +
+    'var PN=' + JSON.stringify(Object.fromEntries(Object.values(PLANS).map((p) => [p.id, p.name]))) + ';' +
     'function loadCodes(){api("/api/admin/codes").then(function(x){' +
     'if(x.s!==200)return;var h="<table><tr><th>兑换码</th><th>套餐</th><th>状态</th><th>生成时间</th></tr>";' +
-    'x.j.codes.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(c.plan)+"</td><td>"+(c.used?"<span class=ok>已兑换</span>":"<span class=warn>未使用</span>")+"</td><td class=note>"+ts(c.created_at)+"</td></tr>"});' +
+    'x.j.codes.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(PN[c.plan]||c.plan)+"</td><td>"+(c.used?"<span class=ok>已兑换</span>":"<span class=warn>未使用</span>")+"</td><td class=note>"+ts(c.created_at)+"</td></tr>"});' +
     'document.getElementById("clist").innerHTML=h+"</table>";' +
     '});}' +
     'function loadKeys(){api("/api/admin/keys").then(function(x){' +
     'if(x.s!==200)return;var ks=x.j.keys,h="<table><tr><th>Key</th><th>套餐</th><th>本月用量</th><th>状态</th><th>创建时间</th><th></th></tr>";' +
-    'for(var i=0;i<ks.length;i++){var k=ks[i];h+="<tr><td class=mono>"+esc(k.key)+"</td><td>"+esc(k.plan)+"</td><td>"+fmtAp(k.used)+" / "+fmtAp(k.quota_month)+"</td><td>"+(k.status==="active"?"<span class=ok>正常</span>":"<span class=bad>已停用</span>")+"</td><td class=note>"+ts(k.created_at)+"</td><td><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ktog("+i+")>"+(k.status==="active"?"停用":"启用")+"</button></td></tr>"}' +
+    'for(var i=0;i<ks.length;i++){var k=ks[i];h+="<tr><td class=mono>"+esc(k.key)+"</td><td>"+esc(PN[k.plan]||k.plan)+"</td><td>"+fmtAp(k.used)+" / "+fmtAp(k.quota_month)+"</td><td>"+(k.status==="active"?"<span class=ok>正常</span>":"<span class=bad>已停用</span>")+"</td><td class=note>"+ts(k.created_at)+"</td><td><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ktog("+i+")>"+(k.status==="active"?"停用":"启用")+"</button></td></tr>"}' +
     'window.__keys=ks;' +
     'document.getElementById("klist").innerHTML=h+"</table>";' +
     '});}' +
@@ -753,6 +757,7 @@ async function apiStatus(request, env) {
 
   let row = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
   if (!row) return errR(404, 'Key 不存在');
+  const once = !!(PLANS[row.plan] || {}).once;
   return R(200, {
     plan: row.plan,
     plan_name: (PLANS[row.plan] || {}).name || row.plan,
@@ -760,7 +765,8 @@ async function apiStatus(request, env) {
     quota: row.quota_month,
     quota_ap: Math.round(row.quota_month / AP),
     used: row.used,
-    resets_at: row.period_start + PERIOD_MS,
+    resets_at: once ? null : row.period_start + PERIOD_MS,
+    once,   // true = 一次性额度（星耀计划），用完为止不刷新
     status: row.status,
   });
 }
@@ -771,12 +777,14 @@ async function apiModels(env, request) {
   const chans = (await env.DB.prepare('SELECT models, tier FROM channels WHERE enabled=1').all()).results;
   /* 带 Key 请求按套餐过滤通道；无 Key（文档页预览）返回全部模型 */
   let tiers = null;
+  let xingyaoOnly = false;
   const auth = (request && request.headers.get('authorization')) || '';
   const authKey = auth.replace(/^Bearer\s+/i, '').trim();
   if (authKey) {
     const krow = await env.DB.prepare('SELECT plan FROM keys WHERE key=?').bind(authKey).first();
     if (!krow) return errR(401, 'API Key 无效', 'auth_error');
     tiers = planTiers(krow.plan);
+    xingyaoOnly = !!(PLANS[krow.plan] || {}).once;
   }
   const map = new Map();
   for (const c of chans) {
@@ -786,9 +794,12 @@ async function apiModels(env, request) {
       JSON.parse(c.models || '[]').forEach((m) => { if (!map.has(m)) map.set(m, tier); });
     } catch {}
   }
+  let list = [...map];
+  /* 星耀计划 Key：仅列出 ×1 免费模型（与聊天门禁同一口径） */
+  if (xingyaoOnly) list = list.filter(([id, tier]) => apMult(id, tier) === 1);
   return R(200, {
     object: 'list',
-    data: [...map].map(([id, tier]) => ({
+    data: list.map(([id, tier]) => ({
       id, object: 'model', created: 0, owned_by: tier,
       multiplier: apMult(id, tier),   // 模型消耗倍率：1 token 实扣的 token 数
     })),
@@ -835,9 +846,10 @@ async function apiChat(request, env, ctx) {
   if (!row) return errR(401, 'API Key 无效', 'auth_error');
   if (row.status !== 'active') return errR(403, '该 Key 已被停用，请联系管理员', 'auth_error');
 
-  /* 30 天周期自动刷新 */
+  /* 30 天周期自动刷新（星耀等 once 套餐为一次性额度，永不清零） */
   const now = Date.now();
-  if (now - row.period_start >= PERIOD_MS) {
+  const planDef = PLANS[row.plan] || {};
+  if (!planDef.once && now - row.period_start >= PERIOD_MS) {
     row.used = 0;
     row.period_start = now;
     await env.DB.prepare('UPDATE keys SET used=0, period_start=? WHERE key=?').bind(now, key).run();
@@ -854,8 +866,16 @@ async function apiChat(request, env, ctx) {
   const channel = picked.channel;
   const model = body.model || (() => { try { return JSON.parse(channel.models)[0]; } catch { return 'gpt-3.5-turbo'; } })();
 
+  /* 星耀计划门禁：一次性赠送额度仅限 ×1 免费模型（上游成本为 0） */
+  if (planDef.once && apMult(model, channel.tier) !== 1) {
+    return errR(403, '星耀计划仅限 ×1 免费模型，' + model + ' 为 ×' + apMult(model, channel.tier) + ' 模型；升级套餐即可解锁全部 57 模型', 'plan_model_locked');
+  }
+
   if (row.used >= row.quota_month) {
-    return errR(429, '本月额度已用完（' + Math.round(row.quota_month / AP) + 'AP），额度每 30 天自动刷新，或升级套餐', 'quota_exceeded');
+    const msg = planDef.once
+      ? '星耀计划 ' + Math.round(row.quota_month / AP) + 'AP（1 亿 tokens）一次性额度已用完，可下单升级付费套餐继续使用'
+      : '本月额度已用完（' + Math.round(row.quota_month / AP) + 'AP），额度每 30 天自动刷新，或升级套餐';
+    return errR(429, msg, 'quota_exceeded');
   }
 
   const upBody = { ...body, model };
@@ -948,7 +968,7 @@ async function apiOrderCreate(request, env) {
   const plan = String((body && body.plan) || '');
   const contact = String((body && body.contact) || '').trim().slice(0, 100);
   const note = String((body && body.note) || '').trim().slice(0, 200);
-  if (!PLANS[plan] || plan === 'spark') return errR(400, '请选择有效付费套餐（星火为免费档，无需下单）');
+  if (!PLANS[plan] || plan === 'spark' || PLANS[plan].once) return errR(400, '请选择有效付费套餐（星火为免费档，无需下单；星耀为活动赠送档，请走兑换码）');
   if (!contact) return errR(400, '请留联系方式，便于对账');
   const no = genOrderNo();
   const now = Date.now();
@@ -1098,7 +1118,14 @@ async function handleAdmin(request, env, path) {
       try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
       const plan = String(body.plan || '');
       if (!PLANS[plan]) return errR(400, '套餐无效，可选：' + Object.keys(PLANS).join(', '));
-      const count = Math.min(100, Math.max(1, parseInt(body.count, 10) || 1));
+      let count = Math.min(100, Math.max(1, parseInt(body.count, 10) || 1));
+      /* 星耀计划：活动总池 100 亿 tokens = 100 张 × 1 亿，发码总量硬上限 100 张 */
+      if (PLANS[plan].once) {
+        const used = (await env.DB.prepare('SELECT COUNT(*) AS n FROM codes WHERE plan=?').bind(plan).first()) || { n: 0 };
+        const left = 100 - used.n;
+        if (left <= 0) return errR(400, '星耀计划兑换码已达 100 张总量上限（对应 100 亿 tokens 总池），不能再生成');
+        count = Math.min(count, left);
+      }
       const codes = [];
       for (let i = 0; i < count; i++) codes.push(genCode());
       const now = Date.now();

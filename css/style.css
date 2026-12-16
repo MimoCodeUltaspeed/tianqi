@@ -220,6 +220,34 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   50% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
 }
 
+/* 星耀计划活动条 */
+.hero-announce {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 auto 26px; padding: 13px 26px;
+  max-width: 720px; border-radius: 14px;
+  background: linear-gradient(100deg, rgba(107, 122, 255, 0.18), rgba(52, 211, 153, 0.12), rgba(255, 196, 84, 0.14));
+  border: 1px solid rgba(146, 160, 255, 0.42);
+  box-shadow: 0 8px 34px rgba(107, 122, 255, 0.22);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  font-size: 0.95rem; color: var(--text); letter-spacing: 0.03em;
+  text-decoration: none;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.hero-announce:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 42px rgba(107, 122, 255, 0.34);
+}
+.hero-announce .tag-xingyao {
+  flex-shrink: 0;
+  padding: 3px 12px; border-radius: 999px;
+  background: var(--grad); color: #fff;
+  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.1em;
+}
+.hero-announce b { color: #ffcf6b; font-weight: 800; }
+.hero-announce .go { color: var(--text-2); font-size: 0.85rem; white-space: nowrap; }
+@media (max-width: 640px) { .hero-announce { font-size: 0.86rem; padding: 11px 16px; } }
+
 .hero-title {
   font-size: clamp(3.2rem, 9.5vw, 7rem);
   font-weight: 900;
