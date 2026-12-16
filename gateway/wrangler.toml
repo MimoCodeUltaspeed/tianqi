@@ -7,7 +7,12 @@ name = "tianqi-gw"
 main = "worker.js"
 compatibility_date = "2024-12-01"
 
+# api.tianqi-agent.com 自定义域（与控制台绑定一致）
+routes = [
+  { pattern = "api.tianqi-agent.com", custom_domain = true }
+]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "tianqi-gw"
-database_id = "部署时用 wrangler d1 create 命令创建后填入"
+database_id = "a1d330a7-c05c-4649-9f36-f6fddbdb3322"
