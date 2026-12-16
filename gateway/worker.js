@@ -574,7 +574,7 @@ function pageDocs(request) {
     '  -H "Authorization: Bearer sk-tq-xxxx" \\\n' +
     '  -H "Content-Type: application/json" \\\n' +
     '  -d \'{\n' +
-    '    "model": "deepseek-chat",\n' +
+    '    "model": "GLM-4.7-Flash",\n' +
     '    "messages": [{"role": "user", "content": "你好"}]\n' +
     '  }\'' +
     '</div>' +

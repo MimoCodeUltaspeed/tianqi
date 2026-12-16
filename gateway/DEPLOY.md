@@ -41,7 +41,7 @@ Cloudflare 控制台 → Workers & Pages → **tianqi-gw** → Settings → **Do
 1. 打开 `https://api.tianqi-agent.com/admin`
 2. 首次访问：输入一个**管理密钥**（至少 8 位，自己记牢）→ 完成初始化
 3. **上游渠道**：添加渠道（名称 / Base URL / 上游 API Key / 模型名列表）
-   - 例：DeepSeek，`https://api.deepseek.com/v1`，Key 为 DeepSeek 的 sk-...，模型 `deepseek-chat, deepseek-reasoner`
+   - 例：DeepSeek，`https://api.deepseek.com/v1`，Key 为 DeepSeek 的 sk-...，模型 `deepseek-flash, deepseek-v4-pro`
    - 例：小米 MiMo 开放平台，`https://api.xiaomimimo.com/v1`，模型 `mimo-v2.6` 等
 4. **设置**：填客服联系方式、收款码图片地址（收款码图片可传到官网仓库 img/ 下，用 GitHub Pages 链接）
 5. **生成兑换码**：选套餐 → 数量 → 生成 → 发给付款用户
