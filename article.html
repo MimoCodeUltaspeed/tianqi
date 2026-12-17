@@ -595,6 +595,6 @@ for chunk in stream:
   <a href="/">首页</a> · <a href="/docs">文档</a> · <a href="/order">下单</a>
 </footer>
 
-  <script>fetch("/api/track",{keepalive:true}).catch(function(){});</script>
+  <script>(function(){var r=document.referrer;fetch("/api/track?p="+encodeURIComponent(location.pathname)+(r?"&r="+encodeURIComponent(r):""),{keepalive:true}).catch(function(){});})();</script>
 </body>
 </html>

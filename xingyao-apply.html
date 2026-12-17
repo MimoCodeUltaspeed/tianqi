@@ -353,6 +353,6 @@
       });
     })();
   </script>
-  <script>fetch("/api/track",{keepalive:true}).catch(function(){});</script>
+  <script>(function(){var r=document.referrer;fetch("/api/track?p="+encodeURIComponent(location.pathname)+(r?"&r="+encodeURIComponent(r):""),{keepalive:true}).catch(function(){});})();</script>
 </body>
 </html>

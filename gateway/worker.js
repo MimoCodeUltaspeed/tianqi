@@ -222,7 +222,7 @@ async function ensureInit(env) {
       "CREATE TABLE IF NOT EXISTS orders (order_no TEXT PRIMARY KEY, plan TEXT NOT NULL, price TEXT DEFAULT '', contact TEXT DEFAULT '', note TEXT DEFAULT '', status TEXT DEFAULT 'pending', created_at INTEGER, done_at INTEGER, key TEXT DEFAULT '')"
     ),
     db.prepare(
-      'CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, ip TEXT NOT NULL, ts INTEGER NOT NULL)'
+      'CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, ip TEXT NOT NULL, ts INTEGER NOT NULL, path TEXT DEFAULT \'\', ref TEXT DEFAULT \'\')'
     ),
     db.prepare(
       "CREATE TABLE IF NOT EXISTS applies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, contact TEXT NOT NULL, platform TEXT NOT NULL, note TEXT DEFAULT '', status TEXT DEFAULT 'pending', code TEXT DEFAULT '', created_at INTEGER, done_at INTEGER)"
@@ -233,6 +233,16 @@ async function ensureInit(env) {
     const cols = await db.prepare('PRAGMA table_info(channels)').all();
     if (!(cols.results || []).some((c) => c.name === 'tier')) {
       await db.prepare("ALTER TABLE channels ADD COLUMN tier TEXT DEFAULT 'standard'").run();
+    }
+  } catch {}
+  /* 兼容旧库：visits 缺 path/ref 列时自动补上 */
+  try {
+    const vcols = await db.prepare('PRAGMA table_info(visits)').all();
+    if (!(vcols.results || []).some((c) => c.name === 'path')) {
+      await db.prepare("ALTER TABLE visits ADD COLUMN path TEXT DEFAULT ''").run();
+    }
+    if (!(vcols.results || []).some((c) => c.name === 'ref')) {
+      await db.prepare("ALTER TABLE visits ADD COLUMN ref TEXT DEFAULT ''").run();
     }
   } catch {}
   __inited = true;
@@ -254,8 +264,11 @@ async function trackVisit(env, request) {
       request.headers.get('x-track-ip') ||
       request.headers.get('cf-connecting-ip') ||
       '0.0.0.0';
-    await env.DB.prepare('INSERT INTO visits (day, ip, ts) VALUES (?,?,?)').bind(
-      __dayCN(0), __ipHash(ip), Date.now()
+    const u = new URL(request.url);
+    const path = String(u.searchParams.get('p') || (u.pathname !== '/api/track' ? u.pathname : '')).slice(0, 120);
+    const ref = String(u.searchParams.get('r') || request.headers.get('referer') || '').slice(0, 160);
+    await env.DB.prepare('INSERT INTO visits (day, ip, ts, path, ref) VALUES (?,?,?,?,?)').bind(
+      __dayCN(0), __ipHash(ip), Date.now(), path, ref
     ).run();
   } catch {}
 }
