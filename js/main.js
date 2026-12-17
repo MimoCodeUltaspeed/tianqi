@@ -116,19 +116,21 @@
   const menuToggle = document.getElementById('menuToggle');
   const navLinks = document.getElementById('navLinks');
 
-  menuToggle.addEventListener('click', () => {
-    const open = navLinks.classList.toggle('open');
-    menuToggle.classList.toggle('open', open);
-    document.body.style.overflow = open ? 'hidden' : '';
-  });
-
-  navLinks.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => {
-      navLinks.classList.remove('open');
-      menuToggle.classList.remove('open');
-      document.body.style.overflow = '';
+  if (menuToggle && navLinks) {
+    menuToggle.addEventListener('click', () => {
+      const open = navLinks.classList.toggle('open');
+      menuToggle.classList.toggle('open', open);
+      document.body.style.overflow = open ? 'hidden' : '';
     });
-  });
+
+    navLinks.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        navLinks.classList.remove('open');
+        menuToggle.classList.remove('open');
+        document.body.style.overflow = '';
+      });
+    });
+  }
 
   /* ================= 官方订阅门户对接（站点已合并，TQ_API_BASE 留空 = 同域路径） ================= */
   const TQ_API_BASE = (window.TQ_API_BASE || '').trim().replace(/\/+$/, '');
@@ -235,20 +237,22 @@
   const labelYearly = document.getElementById('labelYearly');
   const priceNums = document.querySelectorAll('.price-num');
 
-  billingToggle.addEventListener('click', () => {
-    const yearly = billingToggle.classList.toggle('on');
+  if (billingToggle && labelMonthly && labelYearly) {
+    billingToggle.addEventListener('click', () => {
+      const yearly = billingToggle.classList.toggle('on');
 
-    labelMonthly.classList.toggle('active', !yearly);
-    labelYearly.classList.toggle('active', yearly);
+      labelMonthly.classList.toggle('active', !yearly);
+      labelYearly.classList.toggle('active', yearly);
 
-    priceNums.forEach((num) => {
-      const value = yearly ? num.dataset.yearly : num.dataset.monthly;
-      num.style.transition = 'opacity 0.18s ease';
-      num.style.opacity = '0.2';
-      setTimeout(() => {
-        num.textContent = value;
-        num.style.opacity = '1';
-      }, 180);
+      priceNums.forEach((num) => {
+        const value = yearly ? num.dataset.yearly : num.dataset.monthly;
+        num.style.transition = 'opacity 0.18s ease';
+        num.style.opacity = '0.2';
+        setTimeout(() => {
+          num.textContent = value;
+          num.style.opacity = '1';
+        }, 180);
+      });
     });
-  });
+  }
 })();

@@ -224,6 +224,9 @@ async function ensureInit(env) {
     db.prepare(
       'CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, ip TEXT NOT NULL, ts INTEGER NOT NULL)'
     ),
+    db.prepare(
+      "CREATE TABLE IF NOT EXISTS applies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, contact TEXT NOT NULL, platform TEXT NOT NULL, note TEXT DEFAULT '', status TEXT DEFAULT 'pending', code TEXT DEFAULT '', created_at INTEGER, done_at INTEGER)"
+    ),
   ]);
   /* 兼容旧库：channels 缺 tier 列时自动补上 */
   try {
@@ -607,6 +610,7 @@ function pageAdmin() {
     '<div id="panel" style="display:none">' +
     '<div class="card"><h2 class="st">运营统计</h2><div id="stats" class="grid3"></div></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">订单管理（确认收款 → 自动发 Key）</h2><div id="olist"><p class="note">加载中…</p></div></div>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">星耀计划申请（通过 → 自动分配兑换码）</h2><div id="xpool" class="note" style="margin-bottom:10px">加载中…</div><div id="alist"><p class="note">加载中…</p></div></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">上游渠道（模型聚合）</h2>' +
     '<div id="chlist"></div>' +
     '<div class="grid3" style="margin-top:14px">' +
@@ -661,11 +665,22 @@ function pageAdmin() {
     'var s=x.j;' +
     'document.getElementById("stats").innerHTML=[["KEYS",s.keys_total,"生效 "+s.keys_active],["CODES",s.codes_used+"/"+s.codes_total,"已兑换/总数"],["TOKENS",fmtAp(s.tokens_used),"累计用量"],["VISITS · 访问","今日 "+s.visits_today_uv+" 人 / "+s.visits_today_pv+" 次","近7日 "+s.visits_7d_uv+" 人 / "+s.visits_7d_pv+" 次 · 累计 "+s.visits_total_uv+" 人 / "+s.visits_total_pv+" 次"],["ORDERS · 下单",s.orders_total+" 单 / "+s.orders_people+" 人","待确认 "+s.orders_pending+" · 已发Key "+s.orders_paid+" · 已收款 ¥"+s.revenue]].map(function(c){return "<div class=card><p class=k>"+c[0]+"</p><p style=font-size:1.7rem;font-weight:900>"+c[1]+"</p><p class=note>"+c[2]+"</p></div>"}).join("");' +
     '});' +
-    'loadChannels();loadCodes();loadKeys();loadSettings();loadOrders();' +
+    'loadChannels();loadCodes();loadKeys();loadSettings();loadOrders();loadApplies();' +
     '}' +
     'function loadOrders(){api("/api/admin/orders").then(function(x){if(x.s!==200)return;var os=x.j.orders||[];window.__orders=os;if(!os.length){document.getElementById("olist").innerHTML="<p class=note>暂无订单——买家在官网「下单」页提交后会出现在这里</p>";return}var h="<table><tr><th>订单号</th><th>套餐</th><th>金额</th><th>联系方式</th><th>备注</th><th>状态</th><th>时间</th><th></th></tr>";os.forEach(function(o,i){var st=o.status==="pending"?"<span class=warn>待确认</span>":o.status==="paid"?"<span class=ok>已发 Key</span>":"<span class=bad>已拒绝</span>";h+="<tr><td class=mono>"+esc(o.order_no)+"</td><td>"+esc(PN[o.plan]||o.plan)+"</td><td>¥"+esc(o.price)+"</td><td>"+esc(o.contact)+"</td><td>"+esc(o.note)+"</td><td>"+st+"</td><td>"+ts(o.created_at)+"</td><td>";if(o.status==="pending"){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px;margin-right:6px onclick=odoIdx("+i+",1)>✓ 确认收款</button><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=odoIdx("+i+",2)>拒绝</button>"}else if(o.status==="paid"&&o.key){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ckeyIdx("+i+")>复制 Key</button>"}h+="</td></tr>"});h+="</table>";document.getElementById("olist").innerHTML=h;});}' +
     'window.odoIdx=function(i,act){var o=(window.__orders||[])[i];if(!o)return;var a=act===1?"confirm":"reject";if(a==="confirm"&&!confirm("确认已收到 ¥"+o.price+"（套餐 "+o.plan+"）？\\n确认后自动生成 API Key 并展示给买家"))return;if(a==="reject"&&!confirm("拒绝该订单？"))return;api("/api/admin/order-do",{method:"POST",body:{no:o.order_no,action:a}}).then(function(x){if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"操作失败");return}loadOrders()})};' +
     'window.ckeyIdx=function(i){var o=(window.__orders||[])[i];if(!o||!o.key)return;var ta=document.createElement("textarea");ta.value=o.key;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove();alert("API Key 已复制，发给买家即可")};' +
+    'function loadApplies(){api("/api/admin/applies").then(function(x){if(x.s!==200)return;var as=x.j.applies||[],p=x.j.pool||{};window.__applies=as;' +
+    'document.getElementById("xpool").innerHTML="总名额 "+(p.total_slots||0)+" · 已占用 "+(p.used_slots||0)+" · <b style=color:#57e0ae>剩余 "+(p.left_slots||0)+" 名额</b>（"+((p.left_tokens||0)/100000000).toFixed(0)+" 亿 tokens 未发放）· 已申请 "+(p.applied_count||0)+" 人";' +
+    'if(!as.length){document.getElementById("alist").innerHTML="<p class=note>暂无申请——用户在「星耀计划申请页」提交后会出现在这里</p>";return}' +
+    'var h="<table><tr><th>昵称</th><th>联系方式</th><th>平台</th><th>说明</th><th>状态</th><th>时间</th><th></th></tr>";' +
+    'as.forEach(function(a,i){var st=a.status==="pending"?"<span class=warn>待审核</span>":a.status==="approved"?"<span class=ok>已通过</span>":"<span class=bad>已拒绝</span>";' +
+    'h+="<tr><td>"+esc(a.name)+"</td><td class=mono>"+esc(a.contact)+"</td><td>"+esc(a.platform)+"</td><td class=note>"+esc(a.note)+"</td><td>"+st+"</td><td class=note>"+ts(a.created_at)+"</td><td>";' +
+    'if(a.status==="pending"){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px;margin-right:6px onclick=adoIdx("+i+",1)>✓ 通过并发码</button><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=adoIdx("+i+",2)>拒绝</button>"}' +
+    'else if(a.status==="approved"&&a.code){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=acopyIdx("+i+")>复制兑换码</button> <span class=mono style=color:#57e0ae>"+esc(a.code)+"</span>"}' +
+    'h+="</td></tr>"});h+="</table>";document.getElementById("alist").innerHTML=h;});}' +
+    'window.adoIdx=function(i,act){var a=(window.__applies||[])[i];if(!a)return;var m=act===1?"通过申请并自动分配一张星耀兑换码（发送给 "+a.contact+"）？":"拒绝该申请？";if(!confirm(m))return;api("/api/admin/applies",{method:"POST",body:{id:a.id,action:act===1?"approve":"reject"}}).then(function(x){if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"操作失败");return}if(act===1&&x.j&&x.j.code){alert("已分配兑换码：\\n"+x.j.code+"\\n\\n请通过 "+a.contact+" 发送给申请人")}loadApplies()})};' +
+    'window.acopyIdx=function(i){var a=(window.__applies||[])[i];if(!a||!a.code)return;var ta=document.createElement("textarea");ta.value=a.code;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove();alert("兑换码已复制，发给申请人即可")};' +
     'function loadChannels(){api("/api/admin/channels").then(function(x){' +
     'if(x.s!==200)return;var h="<table><tr><th>渠道</th><th>通道</th><th>Base URL</th><th>模型</th><th>状态</th><th></th></tr>";' +
     'var TN={standard:"标准",priority:"优先",flagship:"旗舰"};' +
@@ -689,7 +704,7 @@ function pageAdmin() {
     'var PN=' + JSON.stringify(Object.fromEntries(Object.values(PLANS).map((p) => [p.id, p.name]))) + ';' +
     'function loadCodes(){api("/api/admin/codes").then(function(x){' +
     'if(x.s!==200)return;var h="<table><tr><th>兑换码</th><th>套餐</th><th>状态</th><th>生成时间</th></tr>";' +
-    'x.j.codes.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(PN[c.plan]||c.plan)+"</td><td>"+(c.used?"<span class=ok>已兑换</span>":"<span class=warn>未使用</span>")+"</td><td class=note>"+ts(c.created_at)+"</td></tr>"});' +
+    'x.j.codes.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(PN[c.plan]||c.plan)+"</td><td>"+(c.used===1?"<span class=ok>已兑换</span>":c.used===2?"<span class=warn>已分配</span>":"<span class=note>未使用</span>")+"</td><td class=note>"+ts(c.created_at)+"</td></tr>"});' +
     'document.getElementById("clist").innerHTML=h+"</table>";' +
     '});}' +
     'function loadKeys(){api("/api/admin/keys").then(function(x){' +
@@ -723,7 +738,8 @@ async function apiRedeem(request, env) {
 
   const row = await env.DB.prepare('SELECT * FROM codes WHERE code=?').bind(code).first();
   if (!row) return errR(404, '兑换码不存在，请核对输入');
-  if (row.used) return errR(409, '该兑换码已被使用');
+  if (row.used === 1) return errR(409, '该兑换码已被使用');
+  /* used=2 = 星耀计划已分配给申请人（未兑换），允许其正常兑换 */
 
   const plan = PLANS[row.plan];
   if (!plan) return errR(400, '兑换码套餐无效，请联系管理员');
@@ -732,7 +748,7 @@ async function apiRedeem(request, env) {
   const now = Date.now();
 
   const upd = await env.DB.prepare(
-    'UPDATE codes SET used=1, redeemed_at=?, redeemed_key=? WHERE code=? AND used=0'
+    'UPDATE codes SET used=1, redeemed_at=?, redeemed_key=? WHERE code=? AND used IN (0,2)'
   ).bind(now, apiKey, code).run();
   if (!upd.meta || upd.meta.changes !== 1) return errR(409, '该兑换码已被使用');
 
@@ -768,6 +784,61 @@ async function apiStatus(request, env) {
     resets_at: once ? null : row.period_start + PERIOD_MS,
     once,   // true = 一次性额度（星耀计划），用完为止不刷新
     status: row.status,
+  });
+}
+
+/* ---------- 星耀计划：池子统计 + 创作者申请 ---------- */
+
+async function xingyaoPool(env) {
+  /* used: 0=未分配 1=已兑换 2=已分配给申请人(未兑换)；1 和 2 都占名额 */
+  const total = (await env.DB.prepare("SELECT COUNT(*) AS c FROM codes WHERE plan='xingyao'").first()).c;
+  const used = (await env.DB.prepare("SELECT COUNT(*) AS c FROM codes WHERE plan='xingyao' AND used IN (1,2)").first()).c;
+  const applied = (await env.DB.prepare("SELECT COUNT(*) AS c FROM applies WHERE status IN ('pending','approved')").first()).c;
+  const tokensPer = (PLANS.xingyao ? PLANS.xingyao.ap : 1000) * AP; // 每份 1 亿 tokens
+  const left = Math.max(0, total - used);
+  return {
+    pool_tokens: total * tokensPer,        // 总池（发满 100 张 = 100 亿）
+    tokens_per_person: tokensPer,          // 每人 1 亿
+    total_slots: total,                    // 总名额（= 已生成码数）
+    used_slots: used,                      // 已兑换
+    left_slots: left,                      // 剩余名额
+    left_tokens: left * tokensPer,         // 剩余额度
+    applied_count: applied,                // 已申请（含待审/已通过）
+    per_user_tokens: tokensPer,
+  };
+}
+
+async function apiXingyaoStats(env) {
+  return R(200, await xingyaoPool(env));
+}
+
+async function apiXingyaoApply(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+  const name = String((body && body.name) || '').trim().slice(0, 40);
+  const contact = String((body && body.contact) || '').trim().slice(0, 80);
+  const platform = String((body && body.platform) || '').trim().slice(0, 80);
+  const note = String((body && body.note) || '').trim().slice(0, 300);
+  if (!name) return errR(400, '请填写昵称');
+  if (!contact) return errR(400, '请填写联系方式（QQ / 微信 / 邮箱，用于发兑换码）');
+  if (!platform) return errR(400, '请填写创作平台与账号（B站 / 抖音 / 小红书 / X 等）');
+
+  /* 名额与重复申请校验 */
+  const pool = await xingyaoPool(env);
+  if (pool.total_slots > 0 && pool.left_slots <= 0) return errR(409, '星耀计划名额已满，关注后续活动');
+  const dup = await env.DB.prepare(
+    "SELECT id FROM applies WHERE contact=? AND status IN ('pending','approved')"
+  ).bind(contact).first();
+  if (dup) return errR(409, '该联系方式已提交过申请，请勿重复提交（审核结果会通过该联系方式通知）');
+
+  const now = Date.now();
+  await env.DB.prepare(
+    'INSERT INTO applies (name, contact, platform, note, status, created_at) VALUES (?,?,?,?,?,?)'
+  ).bind(name, contact, platform, note, 'pending', now).run();
+  return R(200, {
+    ok: true,
+    message: '申请已提交，管理员审核通过后会通过你填写的联系方式发放兑换码',
+    position_note: '当前剩余 ' + pool.left_slots + ' 个名额',
   });
 }
 
@@ -1081,6 +1152,50 @@ async function handleAdmin(request, env, path) {
     return errR(400, 'action 须为 confirm 或 reject');
   }
 
+  /* 星耀计划：创作者申请（列表 / 审批发码 / 拒绝） */
+  if (path === '/api/admin/applies') {
+    if (request.method === 'GET') {
+      const rows = (await env.DB.prepare('SELECT * FROM applies ORDER BY created_at DESC LIMIT 200').all()).results;
+      return R(200, { applies: rows, pool: await xingyaoPool(env) });
+    }
+    if (request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+      const id = parseInt(body.id, 10);
+      const action = String(body.action || '');
+      if (!id) return errR(400, '缺少申请 id');
+      const row = await env.DB.prepare('SELECT * FROM applies WHERE id=?').bind(id).first();
+      if (!row) return errR(404, '申请不存在');
+      if (row.status !== 'pending') return errR(409, '该申请已处理，请刷新');
+      const now = Date.now();
+
+      if (action === 'reject') {
+        await env.DB.prepare("UPDATE applies SET status='rejected', done_at=? WHERE id=? AND status='pending'")
+          .bind(now, id).run();
+        return R(200, { ok: true });
+      }
+      if (action === 'approve') {
+        /* 从码池挑一张未占用的星耀码（used 0→2 原子占用，防并发重复分配） */
+        const pick = await env.DB.prepare(
+          "SELECT code FROM codes WHERE plan='xingyao' AND used=0 ORDER BY created_at ASC LIMIT 1"
+        ).first();
+        if (!pick) return errR(409, '星耀码池已尽，无法通过该申请');
+        const occ = await env.DB.prepare('UPDATE codes SET used=2 WHERE code=? AND used=0').bind(pick.code).run();
+        if (!occ.meta || occ.meta.changes !== 1) return errR(409, '码池并发变动，请重试');
+        const upd = await env.DB.prepare(
+          "UPDATE applies SET status='approved', code=?, done_at=? WHERE id=? AND status='pending'"
+        ).bind(pick.code, now, id).run();
+        if (!upd.meta || upd.meta.changes !== 1) {
+          /* 回滚码占用 */
+          await env.DB.prepare('UPDATE codes SET used=0 WHERE code=? AND used=2').bind(pick.code).run();
+          return errR(409, '申请状态已变化，请刷新');
+        }
+        return R(200, { ok: true, code: pick.code });
+      }
+      return errR(400, 'action 须为 approve 或 reject');
+    }
+  }
+
   if (path === '/api/admin/channels') {
     if (request.method === 'GET') {
       const rows = (await env.DB.prepare('SELECT id, name, base_url, models, tier, enabled FROM channels ORDER BY id').all()).results;
@@ -1217,6 +1332,8 @@ export default {
       if (path === '/api/order' && method === 'GET') return apiOrderGet(request, env);
       if (path === '/api/redeem' && method === 'POST') return apiRedeem(request, env);
       if (path === '/api/status' && method === 'GET') return apiStatus(request, env);
+      if (path === '/api/xingyao/stats' && method === 'GET') return apiXingyaoStats(env);
+      if (path === '/api/xingyao/apply' && method === 'POST') return apiXingyaoApply(request, env);
       if (path === '/api/track' && method === 'GET') { ctx.waitUntil(trackVisit(env, request)); return R(200, { ok: true }); }
 
       /* 管理 API */

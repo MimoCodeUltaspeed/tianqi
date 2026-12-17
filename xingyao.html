@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星耀计划 · 送 100 亿 tokens，100 位创作者免费领 — 天启 TianQi</title>
+  <meta name="description" content="天启星耀计划：总池 100000000000 tokens，100 位创作者每人 1 亿（1000 AP），仅限 18 款 ×1 免费模型，一次性额度用完为止。提交申请，审核通过即发兑换码。" />
+  <link rel="icon" href="favicon.ico" type="image/x-icon" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* ---- 星耀计划专属页 ---- */
+    .xy-hero { position: relative; padding: 150px 0 70px; text-align: center; overflow: hidden; }
+    .xy-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 18px; border-radius: 999px;
+      background: var(--grad); color: #fff;
+      font-size: 0.82rem; font-weight: 800; letter-spacing: 0.14em;
+      box-shadow: 0 8px 30px rgba(107, 122, 255, 0.35);
+      margin-bottom: 30px;
+    }
+    .xy-hero h1 { font-size: clamp(2rem, 5.5vw, 3.6rem); font-weight: 900; line-height: 1.25; }
+    .xy-bignum {
+      font-family: var(--font-en);
+      font-size: clamp(2.1rem, 9.2vw, 7.4rem);
+      font-weight: 700; line-height: 1.05;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      background: var(--grad);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 46px rgba(107, 122, 255, 0.4));
+      margin: 26px 0 6px;
+      word-break: keep-all;
+    }
+    .xy-bignum-label {
+      font-family: var(--font-en);
+      font-size: 0.8rem; letter-spacing: 0.42em; color: var(--text-3);
+      text-transform: uppercase; margin-bottom: 26px;
+    }
+    .xy-hero .sub { max-width: 720px; margin: 0 auto; color: var(--text-2); font-size: 1.04rem; }
+    .xy-hero .sub b { color: #ffcf6b; }
+    .xy-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 38px; }
+
+    /* 实时数据条 */
+    .xy-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .xy-stat {
+      border: 1px solid var(--border); border-radius: 14px;
+      background: var(--card); padding: 26px 22px; text-align: center;
+      transition: all 0.3s ease;
+    }
+    .xy-stat:hover { background: var(--card-hover); border-color: var(--border-strong); transform: translateY(-4px); }
+    .xy-stat .num {
+      font-family: var(--font-en); font-weight: 700; line-height: 1.1;
+      font-size: clamp(1.6rem, 3vw, 2.5rem);
+      background: var(--grad);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-variant-numeric: tabular-nums;
+    }
+    .xy-stat .num.gold { background: linear-gradient(120deg, #ffcf6b, #ff9d4f); -webkit-background-clip: text; background-clip: text; }
+    .xy-stat p { font-size: 0.82rem; color: var(--text-3); margin-top: 10px; }
+    .xy-bar {
+      height: 8px; border-radius: 999px; margin-top: 26px;
+      background: rgba(255, 255, 255, 0.07); overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .xy-bar-fill {
+      height: 100%; width: 0%;
+      background: var(--grad); border-radius: 999px;
+      transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .xy-bar-note { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-3); margin-top: 10px; }
+
+    /* 规则 */
+    .xy-rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .xy-rule {
+      border: 1px solid var(--border); border-radius: 14px;
+      background: var(--card); padding: 28px 24px;
+      transition: all 0.3s ease; position: relative;
+    }
+    .xy-rule:hover { background: var(--card-hover); border-color: var(--border-strong); transform: translateY(-5px); }
+    .xy-rule .no {
+      font-family: var(--font-en); font-size: 0.8rem; letter-spacing: 0.2em;
+      color: var(--text-3); margin-bottom: 14px; display: block;
+    }
+    .xy-rule h3 { font-size: 1.12rem; font-weight: 900; margin-bottom: 10px; }
+    .xy-rule h3 em { font-style: normal; background: var(--grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .xy-rule p { font-size: 0.9rem; color: var(--text-2); }
+    .xy-rule p b { color: var(--text); }
+
+    /* 模型清单 */
+    .xy-models { display: flex; flex-wrap: wrap; gap: 10px; }
+    .xy-chip {
+      font-family: var(--font-en); font-size: 0.84rem;
+      padding: 7px 16px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--card);
+      color: var(--text-2); transition: all 0.25s ease;
+      word-break: break-all; text-align: center;
+    }
+    .xy-chip:hover { border-color: rgba(91, 140, 255, 0.55); color: var(--text); background: var(--card-hover); }
+    .xy-chip.pri { border-color: rgba(255, 196, 107, 0.5); color: #ffc46b; }
+    .xy-tier-label {
+      font-family: var(--font-en); font-size: 0.76rem; letter-spacing: 0.24em;
+      color: var(--text-3); margin: 26px 0 14px;
+    }
+    .xy-tier-label:first-child { margin-top: 0; }
+
+    /* CTA 尾卡 */
+    .xy-cta-card {
+      border: 1px solid rgba(146, 160, 255, 0.4); border-radius: 22px;
+      background: linear-gradient(110deg, rgba(107, 122, 255, 0.16), rgba(79, 227, 255, 0.08), rgba(157, 123, 255, 0.14));
+      padding: clamp(36px, 6vw, 64px); text-align: center;
+      box-shadow: 0 24px 70px rgba(107, 122, 255, 0.2);
+    }
+    .xy-cta-card h2 { font-size: clamp(1.6rem, 4vw, 2.5rem); font-weight: 900; }
+    .xy-cta-card p { color: var(--text-2); margin-top: 14px; }
+    .xy-cta-card .cta-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 30px; }
+    .xy-cta-card .note { font-size: 0.82rem; color: var(--text-3); margin-top: 22px; }
+
+    @media (max-width: 900px) {
+      .xy-stats { grid-template-columns: repeat(2, 1fr); }
+      .xy-rules { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .xy-hero { padding: 120px 0 50px; }
+      .xy-actions .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 星空画布 -->
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <!-- ===== 导航栏 ===== -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-icon">天</span>
+        <span class="logo-text">天启<em>TianQi</em></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html#features" class="nav-link">核心能力</a>
+        <a href="index.html#download" class="nav-link">软件下载</a>
+        <a href="index.html#pricing" class="nav-link">订阅价格</a>
+        <a href="xingyao.html" class="nav-link" style="color:#ffcf6b">星耀计划</a>
+        <a href="article.html" class="nav-link">完全指南</a>
+        <a href="index.html#faq" class="nav-link">常见问题</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="xingyao-apply.html" class="btn btn-solid btn-sm">申请名额</a>
+      </div>
+
+      <button class="menu-toggle" id="menuToggle" aria-label="打开菜单">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ===== HERO · 特写总池 ===== -->
+    <section class="xy-hero">
+      <div class="container">
+        <span class="xy-tag reveal">⭐ 星耀计划 · NOVA PROGRAM</span>
+        <h1 class="reveal">天启星耀计划，<br />把 <em class="grad">100 亿 tokens</em> 送给创作者</h1>
+
+        <div class="xy-bignum reveal">10000000000</div>
+        <p class="xy-bignum-label reveal">TOTAL TOKENS POOL · 总奖池</p>
+
+        <p class="sub reveal">
+          100 位创作者，每人 <b>1 亿 tokens（1000 AP）</b>，免费用天启全部 ×1 免费模型。<br />
+          一次性额度，用完为止；名额先到先得，满员即止。
+        </p>
+
+        <div class="xy-actions reveal">
+          <a href="xingyao-apply.html" class="btn btn-solid btn-lg">立即申请免费额度 →</a>
+          <a href="#rules" class="btn btn-ghost btn-lg">查看规则</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 实时数据 ===== -->
+    <section class="section" id="live" style="padding-top:40px">
+      <div class="container">
+        <div class="sec-head reveal">
+          <div class="sec-no">01</div>
+          <p class="sec-meta">LIVE · 实时名额</p>
+          <h2 class="sec-title">名额与额度，<em class="grad">实时可见</em></h2>
+          <p class="sec-desc">数据来自网关码池，兑换一张少一张。</p>
+        </div>
+
+        <div class="xy-stats reveal">
+          <div class="xy-stat">
+            <div class="num" id="stLeft">…</div>
+            <p>剩余创作者名额 / <span id="stTotal">100</span></p>
+          </div>
+          <div class="xy-stat">
+            <div class="num gold" id="stTokens">…</div>
+            <p>剩余额度（tokens）</p>
+          </div>
+          <div class="xy-stat">
+            <div class="num" id="stUsed">…</div>
+            <p>已被领取名额</p>
+          </div>
+          <div class="xy-stat">
+            <div class="num" id="stApplied">…</div>
+            <p>已提交申请（待审 + 已通过）</p>
+          </div>
+        </div>
+
+        <div class="xy-bar reveal"><div class="xy-bar-fill" id="stBar"></div></div>
+        <div class="xy-bar-note reveal">
+          <span>已占用 <b id="stBarTxt" style="color:var(--text)">0 / 100</b></span>
+          <span>每份 1 亿 tokens · 一次性 · 不刷新</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 基本规则 ===== -->
+    <section class="section section-alt" id="rules">
+      <div class="container">
+        <div class="sec-head reveal">
+          <div class="sec-no">02</div>
+          <p class="sec-meta">RULES · 基本规则</p>
+          <h2 class="sec-title">规则很简单，<em class="grad">六条讲完</em></h2>
+        </div>
+
+        <div class="xy-rules">
+          <div class="xy-rule reveal">
+            <span class="no">RULE 01</span>
+            <h3><em>100 个名额</em>，先到先得</h3>
+            <p>总奖池 <b>10000000000 tokens</b>，100 位创作者每人 1 亿。名额满员后申请通道关闭。</p>
+          </div>
+          <div class="xy-rule reveal">
+            <span class="no">RULE 02</span>
+            <h3>一次性额度，<em>用完为止</em></h3>
+            <p>每份 <b>1000 AP = 1 亿 tokens</b>，不按月刷新、不滚动重置。用完后接口返回 429 并提示升级付费套餐。</p>
+          </div>
+          <div class="xy-rule reveal">
+            <span class="no">RULE 03</span>
+            <h3>仅限 <em>18 款 ×1 模型</em></h3>
+            <p>星耀 Key 只能调用 <b>消耗倍率为 1 的免费模型</b>（16 款标准档 + 2 款优先档），付费倍率模型会返回 403。</p>
+          </div>
+          <div class="xy-rule reveal">
+            <span class="no">RULE 04</span>
+            <h3>申请 → <em>审核 → 发码</em></h3>
+            <p>提交创作平台与账号，管理员人工审核。通过后系统自动从码池分配一张兑换码，通过你留的联系方式发给你。</p>
+          </div>
+          <div class="xy-rule reveal">
+            <span class="no">RULE 05</span>
+            <h3>兑换后<em>立即到账</em></h3>
+            <p>收到兑换码后到 <b>/redeem</b> 一键兑换，1 亿 tokens 即刻到账，OpenAI 兼容接口与天启桌面端通用。</p>
+          </div>
+          <div class="xy-rule reveal">
+            <span class="no">RULE 06</span>
+            <h3>每人<em>限一份</em></h3>
+            <p>同一联系方式只能申请一次。额度用完想继续用，随时订阅流萤 / 曜日等付费套餐，额度每月刷新。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 可用模型 ===== -->
+    <section class="section" id="models">
+      <div class="container">
+        <div class="sec-head reveal">
+          <div class="sec-no">03</div>
+          <p class="sec-meta">MODELS · 可用模型</p>
+          <h2 class="sec-title">星耀 Key 能用的，<em class="grad">全部在这</em></h2>
+          <p class="sec-desc">18 款 ×1 免费模型，扣费 1:1，1 亿 tokens 就是 1 亿 tokens。</p>
+        </div>
+
+        <div class="reveal">
+          <p class="xy-tier-label">标准通道 · STANDARD ×16</p>
+          <div class="xy-models">
+            <span class="xy-chip">GLM-4.7-Flash</span>
+            <span class="xy-chip">GLM-4.6V-Flash</span>
+            <span class="xy-chip">GLM-4.1V-Thinking-Flash</span>
+            <span class="xy-chip">GLM-4-Flash-250414</span>
+            <span class="xy-chip">GLM-Z1-Flash</span>
+            <span class="xy-chip">GLM-4V-Flash</span>
+            <span class="xy-chip">Qwen/Qwen3-8B</span>
+            <span class="xy-chip">Qwen/Qwen3.5-4B</span>
+            <span class="xy-chip">Qwen/Qwen2.5-7B-Instruct</span>
+            <span class="xy-chip">THUDM/GLM-Z1-9B-0414</span>
+            <span class="xy-chip">THUDM/GLM-4-9B-0414</span>
+            <span class="xy-chip">tencent/Hunyuan-MT-7B</span>
+            <span class="xy-chip">deepseek-ai/DeepSeek-OCR</span>
+            <span class="xy-chip">PaddlePaddle/PaddleOCR-VL-1.5</span>
+            <span class="xy-chip">Qwen/Qwen3-VL-8B-Instruct</span>
+            <span class="xy-chip">XingChenAGI/Xing4.1-Preview</span>
+          </div>
+
+          <p class="xy-tier-label">优先通道 · PRIORITY ×2</p>
+          <div class="xy-models">
+            <span class="xy-chip pri">deepseek-ai/DeepSeek-R1-0528-Qwen3-8B</span>
+            <span class="xy-chip pri">Qwen/Qwen3-VL-8B-Thinking</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 申请 CTA ===== -->
+    <section class="section section-alt" id="apply">
+      <div class="container">
+        <div class="xy-cta-card reveal">
+          <h2>你是创作者？<em class="grad">这 1 亿是你的</em></h2>
+          <p>B站 / 抖音 / 小红书 / X 等平台的创作者均可申请，填 4 个字段，等审核通过拿码。</p>
+          <div class="cta-actions">
+            <a href="xingyao-apply.html" class="btn btn-solid btn-lg">填写申请表 →</a>
+            <a href="/redeem" class="btn btn-ghost btn-lg">我有兑换码，去兑换</a>
+          </div>
+          <p class="note">审核结果通过你留的联系方式通知 · 剩余名额见上方实时数据</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== 页脚 ===== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="index.html" class="logo">
+            <span class="logo-icon">天</span>
+            <span class="logo-text">天启<em>TianQi</em></span>
+          </a>
+          <p>你好，我是天启。<br />会自己动手干活的 AI 桌面智能体。</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>产品</h4>
+          <a href="index.html#features">核心能力</a>
+          <a href="index.html#download">软件下载</a>
+          <a href="index.html#pricing">订阅价格</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>资源</h4>
+          <a href="xingyao.html">星耀计划</a>
+          <a href="xingyao-apply.html">申请免费额度</a>
+          <a href="article.html">完全指南</a>
+          <a href="/redeem">兑换中心</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>条款</h4>
+          <a href="#">服务条款</a>
+          <a href="#">隐私政策</a>
+          <a href="#">安全说明</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>© 2026 天启 TianQi · 由 GitHub Pages 驱动</p>
+        <p class="footer-en">TIANQI · NOVA PROGRAM · FROM A SPARK TO THE INFINITE</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    (function () {
+      function fmtYi(n) {
+        if (typeof n !== 'number') return '—';
+        if (n >= 1e8) {
+          var yi = n / 1e8;
+          return (yi % 1 === 0 ? yi : yi.toFixed(1)) + ' 亿';
+        }
+        return n.toLocaleString('en-US');
+      }
+      function set(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+
+      fetch('/api/xingyao/stats')
+        .then(function (r) { return r.json(); })
+        .then(function (s) {
+          set('stLeft', String(s.left_slots));
+          set('stTotal', String(s.total_slots));
+          set('stTokens', fmtYi(s.left_tokens));
+          set('stUsed', String(s.used_slots));
+          set('stApplied', String(s.applied_count));
+          set('stBarTxt', s.used_slots + ' / ' + s.total_slots);
+          var pct = s.total_slots > 0 ? Math.round((s.used_slots / s.total_slots) * 100) : 0;
+          var bar = document.getElementById('stBar');
+          if (bar) setTimeout(function () { bar.style.width = pct + '%'; }, 300);
+        })
+        .catch(function () {
+          set('stLeft', '—'); set('stTokens', '—');
+          set('stUsed', '—'); set('stApplied', '—');
+        });
+    })();
+  </script>
+  <script>fetch("/api/track",{keepalive:true}).catch(function(){});</script>
+</body>
+</html>

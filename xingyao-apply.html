@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>申请星耀计划 · 免费领 1 亿 tokens — 天启 TianQi</title>
+  <meta name="description" content="天启星耀计划申请表：填写昵称、联系方式、创作平台与账号，管理员审核通过后自动发放 1 亿 tokens 兑换码（1000 AP，限 18 款 ×1 免费模型）。" />
+  <link rel="icon" href="favicon.ico" type="image/x-icon" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* ---- 星耀申请页 ---- */
+    .ap-hero { padding: 140px 0 10px; text-align: center; }
+    .ap-hero .xy-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 18px; border-radius: 999px;
+      background: var(--grad); color: #fff;
+      font-size: 0.8rem; font-weight: 800; letter-spacing: 0.14em;
+      box-shadow: 0 8px 30px rgba(107, 122, 255, 0.35);
+      margin-bottom: 24px;
+    }
+    .ap-hero h1 { font-size: clamp(1.9rem, 5vw, 3.2rem); font-weight: 900; line-height: 1.3; }
+    .ap-hero .sub { max-width: 640px; margin: 16px auto 0; color: var(--text-2); font-size: 0.98rem; }
+    .ap-hero .sub b { color: #ffcf6b; }
+
+    .ap-slot {
+      display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center;
+      margin-top: 26px; padding: 12px 26px; border-radius: 999px;
+      border: 1px solid rgba(146, 160, 255, 0.42);
+      background: rgba(107, 122, 255, 0.1);
+      font-size: 0.9rem; color: var(--text-2);
+    }
+    .ap-slot b { font-family: var(--font-en); font-size: 1.15rem; color: #ffcf6b; }
+    .ap-slot .dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; animation: pulse 2.2s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+      50% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
+    }
+
+    /* 表单卡 */
+    .ap-wrap { width: min(680px, 92%); margin: 46px auto 0; }
+    .ap-card {
+      border: 1px solid var(--border); border-radius: 20px;
+      background: var(--card); padding: clamp(26px, 5vw, 44px);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+      position: relative; overflow: hidden;
+    }
+    .ap-card::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--grad);
+    }
+    .ap-card h2 { font-size: 1.3rem; font-weight: 900; margin-bottom: 6px; }
+    .ap-card .hint { font-size: 0.86rem; color: var(--text-3); margin-bottom: 26px; }
+
+    .field { margin-bottom: 20px; }
+    .field label {
+      display: block; font-size: 0.88rem; font-weight: 700;
+      color: var(--text); margin-bottom: 8px;
+    }
+    .field label .req { color: #ff8080; margin-left: 3px; }
+    .field label .opt { color: var(--text-3); font-weight: 400; font-size: 0.8rem; margin-left: 6px; }
+    .field input, .field textarea {
+      width: 100%; padding: 13px 16px;
+      border: 1px solid var(--border); border-radius: 10px;
+      background: rgba(0, 0, 0, 0.28); color: var(--text);
+      font-family: inherit; font-size: 0.95rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      outline: none;
+    }
+    .field input::placeholder, .field textarea::placeholder { color: var(--text-3); }
+    .field input:focus, .field textarea:focus {
+      border-color: rgba(91, 140, 255, 0.65);
+      box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.16);
+    }
+    .field textarea { resize: vertical; min-height: 96px; line-height: 1.7; }
+    .field .tip { font-size: 0.78rem; color: var(--text-3); margin-top: 6px; }
+
+    .ap-err {
+      display: none; margin-bottom: 18px; padding: 12px 16px;
+      border: 1px solid rgba(255, 128, 128, 0.4); border-radius: 10px;
+      background: rgba(255, 128, 128, 0.08); color: #ff9c9c;
+      font-size: 0.88rem; line-height: 1.6;
+    }
+    .ap-err.show { display: block; }
+
+    .ap-submit { width: 100%; padding: 0.95em 1em; font-size: 1rem; margin-top: 6px; }
+    .ap-submit[disabled] { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .ap-fine { font-size: 0.78rem; color: var(--text-3); margin-top: 16px; line-height: 1.7; text-align: center; }
+
+    /* 成功态 */
+    .ap-done { display: none; text-align: center; padding: 20px 0 6px; }
+    .ap-done.show { display: block; animation: fadeIn 0.45s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .ap-done .icon {
+      width: 74px; height: 74px; margin: 0 auto 20px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.5);
+      font-size: 2rem;
+    }
+    .ap-done h3 { font-size: 1.4rem; font-weight: 900; margin-bottom: 12px; }
+    .ap-done p { color: var(--text-2); font-size: 0.94rem; margin-bottom: 8px; }
+    .ap-done .contact {
+      display: inline-block; margin: 10px 0 4px; padding: 8px 20px;
+      border-radius: 999px; background: rgba(255, 207, 107, 0.1);
+      border: 1px solid rgba(255, 207, 107, 0.4); color: #ffcf6b;
+      font-weight: 700; word-break: break-all;
+    }
+    .ap-done .cta-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+
+    /* 规则速览 */
+    .ap-notes { width: min(680px, 92%); margin: 34px auto 0; }
+    .ap-notes ul { list-style: none; }
+    .ap-notes li {
+      position: relative; padding: 7px 0 7px 24px;
+      font-size: 0.87rem; color: var(--text-2);
+    }
+    .ap-notes li::before { content: "▸"; position: absolute; left: 2px; color: #5b8cff; }
+    .ap-notes li b { color: var(--text); }
+  </style>
+</head>
+<body>
+
+  <!-- 星空画布 -->
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <!-- ===== 导航栏 ===== -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-icon">天</span>
+        <span class="logo-text">天启<em>TianQi</em></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html#features" class="nav-link">核心能力</a>
+        <a href="index.html#download" class="nav-link">软件下载</a>
+        <a href="index.html#pricing" class="nav-link">订阅价格</a>
+        <a href="xingyao.html" class="nav-link" style="color:#ffcf6b">星耀计划</a>
+        <a href="article.html" class="nav-link">完全指南</a>
+        <a href="index.html#faq" class="nav-link">常见问题</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="xingyao.html" class="btn btn-ghost btn-sm">← 返回星耀计划</a>
+      </div>
+
+      <button class="menu-toggle" id="menuToggle" aria-label="打开菜单">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ===== HERO ===== -->
+    <section class="ap-hero">
+      <div class="container">
+        <span class="xy-tag reveal">⭐ 星耀计划 · 创作者申请</span>
+        <h1 class="reveal">申请 <em class="grad">1 亿 tokens</em> 免费额度</h1>
+        <p class="sub reveal">
+          填 4 个字段提交申请，管理员人工审核。<br />
+          通过后系统自动分配一张兑换码，通过你留的<b>联系方式</b>发给你。
+        </p>
+        <div class="ap-slot reveal" id="apSlot">
+          <span class="dot"></span>
+          剩余创作者名额 <b id="apLeft">…</b> / <span id="apTotal">100</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 表单 ===== -->
+    <section class="section" style="padding-top:10px;padding-bottom:80px">
+      <div class="ap-wrap">
+        <div class="ap-card reveal">
+          <!-- 表单态 -->
+          <div id="apFormBox">
+            <h2>填写申请表</h2>
+            <p class="hint">带 <span style="color:#ff8080">*</span> 为必填。信息仅用于资格审核与发放兑换码。</p>
+
+            <div class="ap-err" id="apErr"></div>
+
+            <form id="apForm" novalidate>
+              <div class="field">
+                <label for="fName">昵称<span class="req">*</span></label>
+                <input id="fName" name="name" type="text" maxlength="40" placeholder="你的昵称 / 真名" autocomplete="nickname" />
+              </div>
+
+              <div class="field">
+                <label for="fContact">联系方式<span class="req">*</span></label>
+                <input id="fContact" name="contact" type="text" maxlength="80" placeholder="QQ / 微信 / 邮箱（用于发兑换码）" autocomplete="email" />
+                <p class="tip">审核结果与兑换码都会发到这个联系方式，请填能收到消息的。</p>
+              </div>
+
+              <div class="field">
+                <label for="fPlatform">创作平台与账号<span class="req">*</span></label>
+                <input id="fPlatform" name="platform" type="text" maxlength="80" placeholder="例：B站 @某某 / 小红书 某某 / X @xxx" />
+                <p class="tip">100 个名额面向真实创作者，填平台 + 账号名，便于审核。</p>
+              </div>
+
+              <div class="field">
+                <label for="fNote">补充说明<span class="opt">选填，300 字内</span></label>
+                <textarea id="fNote" name="note" maxlength="300" placeholder="粉丝量、创作方向、想用天启做什么……（选填）"></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-solid ap-submit" id="apSubmit">提交申请 →</button>
+              <p class="ap-fine">
+                提交即表示你已阅读 <a href="xingyao.html#rules" style="color:#8fb0ff">星耀计划规则</a>：一次性额度 1 亿 tokens，限 18 款 ×1 免费模型，用完为止，每人限一份。
+              </p>
+            </form>
+          </div>
+
+          <!-- 成功态 -->
+          <div class="ap-done" id="apDone">
+            <div class="icon">✓</div>
+            <h3>申请已提交！</h3>
+            <p id="apDoneMsg">管理员审核通过后会通过你的联系方式发放兑换码。</p>
+            <span class="contact" id="apDoneContact"></span>
+            <p style="font-size:0.84rem;color:var(--text-3);margin-top:14px" id="apDonePos"></p>
+            <div class="cta-actions">
+              <a href="xingyao.html" class="btn btn-ghost">返回星耀计划</a>
+              <a href="/redeem" class="btn btn-solid">已有兑换码，去兑换</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 规则速览 -->
+      <div class="ap-notes reveal">
+        <ul>
+          <li>每份 <b>1000 AP = 1 亿 tokens</b>，一次性到账，用完为止，不按月刷新。</li>
+          <li>只能调用 <b>18 款 ×1 免费模型</b>（16 标准 + 2 优先），付费倍率模型返回 403。</li>
+          <li>同一联系方式 <b>只能申请一次</b>；名额满员后通道关闭。</li>
+          <li>额度用完后接口返回 429 并提示升级，可随时订阅付费套餐。</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===== 页脚 ===== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="index.html" class="logo">
+            <span class="logo-icon">天</span>
+            <span class="logo-text">天启<em>TianQi</em></span>
+          </a>
+          <p>你好，我是天启。<br />会自己动手干活的 AI 桌面智能体。</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>产品</h4>
+          <a href="index.html#features">核心能力</a>
+          <a href="index.html#download">软件下载</a>
+          <a href="index.html#pricing">订阅价格</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>资源</h4>
+          <a href="xingyao.html">星耀计划</a>
+          <a href="xingyao-apply.html">申请免费额度</a>
+          <a href="article.html">完全指南</a>
+          <a href="/redeem">兑换中心</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>条款</h4>
+          <a href="#">服务条款</a>
+          <a href="#">隐私政策</a>
+          <a href="#">安全说明</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>© 2026 天启 TianQi · 由 GitHub Pages 驱动</p>
+        <p class="footer-en">TIANQI · NOVA PROGRAM · FROM A SPARK TO THE INFINITE</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+
+      /* 实时名额 */
+      fetch('/api/xingyao/stats')
+        .then(function (r) { return r.json(); })
+        .then(function (s) {
+          $('apLeft').textContent = s.left_slots;
+          $('apTotal').textContent = s.total_slots;
+          if (s.total_slots > 0 && s.left_slots <= 0) {
+            $('apSlot').innerHTML = '<span class="dot" style="background:#ff8080;box-shadow:0 0 10px #ff8080;animation:none"></span> 名额已满，申请通道已关闭';
+            var btn = $('apSubmit');
+            btn.disabled = true; btn.textContent = '名额已满';
+          }
+        })
+        .catch(function () { $('apLeft').textContent = '—'; });
+
+      function showErr(msg) {
+        var el = $('apErr');
+        el.textContent = msg;
+        el.classList.add('show');
+      }
+
+      $('apForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = $('fName').value.trim();
+        var contact = $('fContact').value.trim();
+        var platform = $('fPlatform').value.trim();
+        var note = $('fNote').value.trim();
+
+        $('apErr').classList.remove('show');
+        if (!name) return showErr('请填写昵称');
+        if (!contact) return showErr('请填写联系方式（QQ / 微信 / 邮箱，用于发兑换码）');
+        if (!platform) return showErr('请填写创作平台与账号（B站 / 抖音 / 小红书 / X 等）');
+
+        var btn = $('apSubmit');
+        btn.disabled = true;
+        btn.textContent = '提交中…';
+
+        fetch('/api/xingyao/apply', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: name, contact: contact, platform: platform, note: note })
+        })
+          .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+          .then(function (x) {
+            if (x.s === 200 && x.j.ok) {
+              $('apFormBox').style.display = 'none';
+              $('apDoneMsg').textContent = x.j.message || '申请已提交，管理员审核通过后会通过你的联系方式发放兑换码。';
+              $('apDoneContact').textContent = '联系方式：' + contact;
+              $('apDonePos').textContent = x.j.position_note || '';
+              $('apDone').classList.add('show');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+            var msg = (x.j && x.j.error && x.j.error.message) || '提交失败，请稍后重试';
+            showErr(msg);
+            btn.disabled = false;
+            btn.textContent = '提交申请 →';
+          })
+          .catch(function () {
+            showErr('网络错误，请稍后重试');
+            btn.disabled = false;
+            btn.textContent = '提交申请 →';
+          });
+      });
+    })();
+  </script>
+  <script>fetch("/api/track",{keepalive:true}).catch(function(){});</script>
+</body>
+</html>
