@@ -5,7 +5,7 @@
  * api.tianqi-agent.com 仍直连网关（桌面端 base_url / 旧链接零破坏）
  */
 const GW = 'https://api.tianqi-agent.com';
-const GW_PREFIXES = ['/v1', '/api', '/docs', '/subscribe', '/order', '/redeem', '/status', '/admin'];
+const GW_PREFIXES = ['/v1', '/api', '/docs', '/subscribe', '/order', '/redeem', '/register', '/status', '/admin'];
 
 function isGatewayPath(p) {
   return GW_PREFIXES.some((x) => p === x || p.startsWith(x + '/'));

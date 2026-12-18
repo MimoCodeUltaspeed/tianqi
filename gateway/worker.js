@@ -290,6 +290,7 @@ async function setSettings(env, obj) {
 function layout(title, active, body) {
   const nav = [
     ['/', '首页', 'home'],
+    ['/register', '免费注册', 'register'],
     ['/subscribe', '订阅', 'subscribe'],
     ['/order', '下单', 'order'],
     ['/redeem', '兑换', 'redeem'],
@@ -529,6 +530,56 @@ function pageOrder(env, settings) {
     'out.innerHTML=h;' +
     'if(d.status==="paid"&&d.key){$("kcopy").addEventListener("click",function(){copyTxt(d.key,this)})}' +
     '}).catch(function(){out.innerHTML="<p class=bad>网络错误，请重试</p>"});' +
+    '});' +
+    '</script>'
+  );
+}
+
+function pageRegister() {
+  return layout('注册', 'register',
+    '<div class="wrap"><section class="hero">' +
+    '<p class="k">REGISTER · 免费注册</p>' +
+    '<h1>注册即领 <span class="grad">100AP</span><br>每月刷新的免费额度</h1>' +
+    '<p class="sub">100AP = 1000 万 tokens · 16 个 ×1 免费模型随便用 · 不绑卡、每月自动重置</p>' +
+    '</section>' +
+    '<section class="sect"><div class="card">' +
+    '<h2 class="st">一键领取</h2>' +
+    '<p class="note" style="margin-bottom:14px">无需填任何信息，点一下立即生成你的专属 Key（每设备每天限领 1 次）。</p>' +
+    '<button class="btn btn-s btn-lg" id="reggo" style="width:100%">🚀 免费领取星火 Key</button>' +
+    '<div id="regout" style="margin-top:16px"></div>' +
+    '<div id="regnext" style="display:none;margin-top:18px">' +
+    '<h2 class="st" style="margin-top:6px">拿到 Key 后，三步开跑</h2>' +
+    '<ol style="padding-left:1.3em;line-height:2;color:var(--t2)">' +
+    '<li><b>复制上面的 Key</b>（形如 <span class="mono">sk-tq-…</span>，就是你的额度，别泄露）</li>' +
+    '<li>下载桌面端 → 左侧「API 接入」→ 选「外部 OpenAI 兼容」</li>' +
+    '<li>接口地址填 <span class="mono">https://api.tianqi-agent.com</span>，粘贴 Key，选模型，保存即用</li>' +
+    '</ol>' +
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">' +
+    '<a class="btn btn-g" href="https://github.com/MimoCodeUltaspeed/tianqi/releases/latest">下载桌面端 ↓</a>' +
+    '<a class="btn btn-g" href="/docs">查看 API 文档</a>' +
+    '<a class="btn btn-g" href="/status">查询额度</a>' +
+    '</div></div>' +
+    '</div>' +
+    '<p class="note" style="text-align:center;margin-top:14px">只想用网页试试？<a href="/docs" style="text-decoration:underline">三行代码接入 API</a> · ' +
+    '<a href="/xingyao" style="text-decoration:underline">星耀计划送 1 亿 tokens</a></p>' +
+    '</section></div>' +
+    '<script>' +
+    'var $=function(i){return document.getElementById(i)};' +
+    '$("reggo").addEventListener("click",function(){' +
+    'var b=this;b.disabled=true;b.textContent="生成中…";' +
+    'fetch("/api/register",{method:"POST"}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})' +
+    '.then(function(x){' +
+    'if(x.s!==200){b.disabled=false;b.textContent="🚀 免费领取星火 Key";$(' +
+    '"regout").innerHTML="<p class=bad>✕ "+(x.j&&x.j.error?x.j.error.message:"领取失败，请稍后再试")+"</p>";return}' +
+    'var d=x.j;' +
+    'b.textContent="✅ 已领取";' +
+    '$("regout").innerHTML="<p class=ok>领取成功！你的 Key（100AP / 月，仅限免费模型）：</p>"+' +
+    '"<div class=pre>"+d.key+"</div>"+' +
+    '"<button class=btn id=kcopy style=margin-top:12px;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:.6em 1.8em>复制 Key</button>";' +
+    '$("regnext").style.display="block";' +
+    '$("kcopy").addEventListener("click",function(){copyTxt(d.key,this)});' +
+    '}).catch(function(){b.disabled=false;b.textContent="🚀 免费领取星火 Key";$(' +
+    '"regout").innerHTML="<p class=bad>网络错误，请重试</p>"})' +
     '});' +
     '</script>'
   );
@@ -775,6 +826,35 @@ async function apiRedeem(request, env) {
     plan_name: plan.name,
     plan_en: plan.en,
     quota_ap: plan.ap,
+    api_base: new URL(request.url).origin,
+  });
+}
+
+/* 一键注册：免费发星火 Key（100AP/月刷新，仅 ×1 免费模型）
+   防刷：同 IP 每日 1 次 + 全站 24h 上限；note 记 register:<ip哈希> 便于审计 */
+async function apiRegister(request, env) {
+  const ip = request.headers.get('cf-connecting-ip') || '0.0.0.0';
+  const ipTag = 'register:' + __ipHash(ip);
+
+  const mine = await env.DB.prepare('SELECT COUNT(*) AS n FROM keys WHERE note=?').bind(ipTag).first();
+  if (mine && mine.n >= 1) return errR(429, '该设备今日已领取过免费 Key（每天限 1 次），明天再来');
+
+  const recent = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM keys WHERE note LIKE 'register:%' AND created_at >= ?"
+  ).bind(Date.now() - 24 * 3600 * 1000).first();
+  if (recent && recent.n >= 50) return errR(429, '今日注册通道已满，请稍后再试或联系客服');
+
+  const apiKey = genApiKey();
+  const now = Date.now();
+  await env.DB.prepare(
+    'INSERT INTO keys (key, plan, quota_month, used, period_start, created_at, status, note) VALUES (?,?,?,?,?,?,?,?)'
+  ).bind(apiKey, 'spark', PLANS.spark.ap * AP, 0, now, now, 'active', ipTag).run();
+
+  return R(200, {
+    key: apiKey,
+    plan: 'spark',
+    plan_name: PLANS.spark.name,
+    quota_ap: PLANS.spark.ap,
     api_base: new URL(request.url).origin,
   });
 }
@@ -1330,6 +1410,7 @@ export default {
           return pageSubscribe(env, settings);
         }
         if (path === '/redeem') { ctx.waitUntil(trackVisit(env, request)); return pageRedeem(); }
+        if (path === '/register') { ctx.waitUntil(trackVisit(env, request)); return pageRegister(); }
         if (path === '/order') {
           ctx.waitUntil(trackVisit(env, request));
           const settings = await getSettings(env);
@@ -1344,6 +1425,7 @@ export default {
       if (path === '/api/order' && method === 'POST') return apiOrderCreate(request, env);
       if (path === '/api/order' && method === 'GET') return apiOrderGet(request, env);
       if (path === '/api/redeem' && method === 'POST') return apiRedeem(request, env);
+      if (path === '/api/register' && method === 'POST') return apiRegister(request, env);
       if (path === '/api/status' && method === 'GET') return apiStatus(request, env);
       if (path === '/api/xingyao/stats' && method === 'GET') return apiXingyaoStats(env);
       if (path === '/api/xingyao/apply' && method === 'POST') return apiXingyaoApply(request, env);
