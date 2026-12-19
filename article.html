@@ -170,10 +170,11 @@
       </p>
       <h3>形态三：终端编码智能体（天启code）</h3>
       <p>
-        给习惯终端的开发者的形态：<b>天启code（v0.0.2）</b>在命令行里运行，
-        <b>编码导向</b>回答（代码块优先、先结论后修复）、启动时<b>自动注入项目概况</b>，
+        给习惯终端的开发者的形态：<b>天启code（v0.1.0）</b>在命令行里运行，
+        默认<b>直连 Agent 循环</b>（实时流式 + 工具事件可视，<span class="mono">/mode</span>
+        可切回流水线），支持 <b>@文件引用</b>、<b>/undo 一键回滚</b>、启动时<b>自动注入项目概况</b>，
         还有 <span class="mono">/proj</span> <span class="mono">/tests</span> <span class="mono">/diff</span>
-        三个开发快捷命令；内核与桌面版完全同源（分流 / 规划 / 执行 / 验收 / 会话），
+        <span class="mono">/review</span> 等开发快捷命令；内核与桌面版完全同源（会话 / 定时 / 权限），
         Key 也通用。详见<a href="#code" style="text-decoration:underline">终端版：天启code</a>。
       </p>
     </div>
@@ -511,16 +512,29 @@ for chunk in stream:
       <p class="k">08 / TIANQI CODE</p>
       <h2>终端编码智能体：天启code</h2>
       <p>
-        <b>天启code（v0.0.2）</b>是天启的终端形态：不点图标、不开窗口，在命令行里
-        <b>说话即开工</b>。它与桌面版<b>共用同一套内核</b>——任务自动分流、
-        规划 / 执行 / 验收流水线、会话持久化、定时任务、自迭代，一样不缺；
+        <b>天启code（v0.1.0）</b>是天启的终端形态：不点图标、不开窗口，在命令行里
+        <b>说话即开工</b>。它与桌面版<b>共用同一套内核</b>——会话持久化、定时任务、
+        自迭代、权限门控，一样不缺；v0.1.0 起默认进入<b>直连 Agent 循环</b>，
         并针对编程做了专项强化：
       </p>
       <ul class="list">
-        <li><b>编码导向对话</b>：回答以代码为中心，直接给出可运行代码块并标注语言，调试先结论后修复；</li>
-        <li><b>项目概况自动注入</b>：启动时扫描工作目录（git 分支 / 顶层结构 / 测试 / README 摘要 / 构建文件）拼进系统提示，模型第一句话就认识你的项目；</li>
-        <li><b>开发快捷命令</b>：<span class="mono">/proj</span> 项目概况、<span class="mono">/tests</span> 一键跑 pytest、<span class="mono">/diff</span> 变更摘要；</li>
-        <li><b>终端原生体验</b>：品牌 splash、Markdown 渲染回复（代码块带边框与语言标）、git 分支状态显示、会话自动恢复。</li>
+        <li><b>直连 Agent 循环</b>（v0.1.0 默认）：单循环执行——实时流式输出、
+          <span class="mono">· read_file</span> 式工具事件可视、finish 一句话总结；
+          <span class="mono">/mode</span> 一键切回规划 / 执行 / 验收三角色流水线；</li>
+        <li><b>@文件引用</b>：输入 <span class="mono">@utils.py</span> 自动把文件内容带进任务
+          （限工作目录内、最多 3 个文件），指代不再靠猜；</li>
+        <li><b>改动自动备份 · /undo 回滚</b>：AI 写文件、打补丁前自动留存原内容，
+          <span class="mono">/undo</span> 一键还原最近一次修改（新建文件则删除）；</li>
+        <li><b>项目概况自动注入</b>：启动时扫描工作目录（git 分支 / 顶层结构 / 测试 /
+          README 摘要 / 构建文件）拼进系统提示，<span class="mono">/init</span> 生成的
+          <span class="mono">.tianqi/project.md</span> 项目说明也一并读取；</li>
+        <li><b>开发快捷命令</b>：<span class="mono">/proj</span> 概况、
+          <span class="mono">/tests</span> 跑 pytest、<span class="mono">/diff</span> 变更、
+          <span class="mono">/review</span> AI 审查 git 变更、<span class="mono">/run</span> 直接执行命令；</li>
+        <li><b>一次性模式</b>：<span class="mono">tianqi-code "任务"</span> 跑完即退，
+          退出码 0 = 通过，可直接进 CI 流水线；</li>
+        <li><b>终端原生体验</b>：品牌 splash、Markdown 渲染回复（代码块 / 表格 / 引用 /
+          链接）、git 分支状态显示、会话自动恢复、<span class="mono">/model</span> 模型热切换。</li>
       </ul>
       <h3>三种方式启动</h3>
       <div class="pre">方式一  源码包内双击    启动天启code.bat

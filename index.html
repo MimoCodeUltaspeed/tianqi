@@ -287,47 +287,45 @@
           <div class="sec-no">05</div>
           <p class="sec-meta">TIANQI CODE · 终端版</p>
           <h2 class="sec-title">天启code，<em class="grad">终端里的编码智能体</em></h2>
-          <p class="sec-desc">习惯终端的开发者，直接在命令行里把活干了——同一位天启，换了个形态。</p>
+          <p class="sec-desc">习惯终端的开发者，直接在命令行里把活干了——与桌面版同一内核，v0.1.0 起默认直连 Agent 循环。</p>
         </div>
 
         <div class="code-grid reveal">
           <div class="code-term">
             <div class="term-bar"><i></i><i></i><i></i><span>天启code — 终端</span></div>
 <pre class="term-body">╭──────────────────────────────────────────╮
-│ 天启code  ·  TIANQI CODE  ·  v0.0.2    │
+│ 天启code  ·  TIANQI CODE  ·  v0.1.0    │
 │ 终端编码智能体 —— 说话即开工           │
 ╰──────────────────────────────────────────╯
-模型: GLM-4.7-Flash   目录: ~/tianqi   分支: master*
-直接输入任务开工 · /help 查看命令 · q 退出
+模型: GLM-4.7-Flash   目录: ~/tianqi   分支: master*   模式: Agent
+直接输入任务开工 · @文件引用代码 · /help 查看命令 · q 退出
 
-天启code v0.0.2 | 模型: GLM-4.7-Flash | 目录: ~/tianqi
+天启code v0.1.0 | 模型: GLM-4.7-Flash | 目录: ~/tianqi
 ❯ 把 utils.py 里的重复逻辑抽成函数，改完跑测试
-天启code：完成，两处重复已抽取：
-           ┌── py
-           │ def _normalize(rows): ...
-           └──
-✓ 12 passed in 0.31s（/tests 验证通过）
-❯ /proj
-顶层: agent/ tests/ installer/ pyproject.toml README_内测.md
-Python 文件: 61 个 · 测试: tests/ 含 pytest 用例</pre>
+  · read_file
+  · replace
+  · run_tests
+天启code：完成，两处重复已抽取，12 passed。
+❯ @utils.py 这个文件的对外接口有几个？
+天启code：3 个：load / normalize / dump。</pre>
           </div>
 
           <div class="code-points">
             <div class="code-point">
-              <h4>💬 编码导向对话</h4>
-              <p>回答以代码为中心：直接给出可运行代码块并标注语言，调试先给结论再给修复。</p>
+              <h4>🚀 直连 Agent 循环</h4>
+              <p>v0.1.0 默认模式：实时流式输出 + 工具事件可视，读文件、改代码、跑测试一气呵成；<code>/mode</code> 可切回三角色流水线。</p>
+            </div>
+            <div class="code-point">
+              <h4>📎 @文件引用 · 🛟 /undo</h4>
+              <p>输入 <code>@utils.py</code> 直接把文件带进对话；AI 改动自动备份，<code>/undo</code> 一键回滚。</p>
             </div>
             <div class="code-point">
               <h4>📦 项目概况自动注入</h4>
-              <p>启动即扫描工作目录（分支 / 结构 / 测试 / README），模型第一句话就认识你的项目。</p>
+              <p>启动即扫描工作目录（分支 / 结构 / 测试 / README），<code>/init</code> 生成的项目说明也一并注入，模型第一句话就认识你的项目。</p>
             </div>
             <div class="code-point">
               <h4>⌨️ 开发快捷命令</h4>
-              <p><code>/proj</code> 项目概况 · <code>/tests</code> 一键跑测试 · <code>/diff</code> 变更摘要。</p>
-            </div>
-            <div class="code-point">
-              <h4>🧩 与桌面版同一内核</h4>
-              <p>任务分流 → 规划 / 执行 / 验收流水线、会话持久化、定时任务，一个不落。</p>
+              <p><code>/proj</code> 概况 · <code>/tests</code> 跑测试 · <code>/diff</code> 变更 · <code>/review</code> AI 审查 · <code>/run</code> 执行命令。</p>
             </div>
           </div>
         </div>
@@ -383,7 +381,7 @@ Python 文件: 61 个 · 测试: tests/ 含 pytest 用例</pre>
             <ul class="download-meta">
               <li>Windows / macOS / Linux 终端</li>
               <li>需 Python 3.10+</li>
-              <li>v0.0.2 · 源码运行</li>
+              <li>v0.1.0 · 源码运行</li>
             </ul>
             <a href="#code" class="btn btn-ghost btn-block">查看用法 ↓</a>
           </div>
@@ -581,7 +579,7 @@ Python 文件: 61 个 · 测试: tests/ 含 pytest 用例</pre>
 
           <div class="faq-item reveal">
             <button class="faq-q">天启code 是什么？和桌面版什么关系？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
-            <div class="faq-a"><p><b>天启code 是天启的终端形态（v0.0.2）</b>：在命令行里使用的编码智能体，与桌面版<b>同一内核</b>（任务分流、规划 / 执行 / 验收流水线、会话、定时任务），并强化了编程能力——<b>编码导向回答</b>（代码块优先）、<b>启动时自动注入项目概况</b>、<code>/proj</code> <code>/tests</code> <code>/diff</code> 开发命令。需要 Python 3.10+：源码包内双击「启动天启code.bat」，或运行 <b>python -m agent.code</b>（pip 安装后为 <b>tianqi-code</b>）。Key 与桌面版通用，可<a href="/register" style="text-decoration:underline">一键免费领取</a>。<a href="#code" style="text-decoration:underline">了解详情 →</a></p></div>
+            <div class="faq-a"><p><b>天启code 是天启的终端形态（v0.1.0）</b>：在命令行里使用的编码智能体，与桌面版<b>同一内核</b>（会话、定时任务、权限门控），并强化了编程能力——<b>直连 Agent 循环</b>（默认：实时流式 + 工具事件可视，<code>/mode</code> 可切回规划 / 执行 / 验收流水线）、<b>@文件引用</b>（<code>@utils.py</code> 直接带文件进对话）、<b>改动自动备份</b>（<code>/undo</code> 一键回滚）、<b>启动注入项目概况</b>（<code>/init</code> 生成项目说明）、<code>/proj</code> <code>/tests</code> <code>/diff</code> <code>/review</code> <code>/run</code> 开发命令，还支持一次性模式 <b>tianqi-code "任务"</b>（跑完即退，退出码 0 = 通过，可进 CI）。需要 Python 3.10+：源码包内双击「启动天启code.bat」，或运行 <b>python -m agent.code</b>（pip 安装后为 <b>tianqi-code</b>）。Key 与桌面版通用，可<a href="/register" style="text-decoration:underline">一键免费领取</a>。<a href="#code" style="text-decoration:underline">了解详情 →</a></p></div>
           </div>
 
           <div class="faq-item reveal">
