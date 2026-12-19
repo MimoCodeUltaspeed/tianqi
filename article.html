@@ -130,9 +130,10 @@
         <a href="#mult"><span>05</span>扣费倍率机制</a>
         <a href="#api"><span>06</span>调用方法（含代码）</a>
         <a href="#desktop"><span>07</span>桌面客户端接入</a>
-        <a href="#order"><span>08</span>下单付款与拿 Key</a>
-        <a href="#faq"><span>09</span>常见问题 FAQ</a>
-        <a href="#links"><span>10</span>链接与联系</a>
+        <a href="#code"><span>08</span>终端版：天启code</a>
+        <a href="#order"><span>09</span>下单付款与拿 Key</a>
+        <a href="#faq"><span>10</span>常见问题 FAQ</a>
+        <a href="#links"><span>11</span>链接与联系</a>
       </div>
     </div>
   </section>
@@ -143,9 +144,10 @@
       <p class="k">01 / WHAT IS TIANQI</p>
       <h2>天启是什么</h2>
       <p>
-        <b>天启（TianQi）是一个「双形态」的 AI 产品</b>：既是一个会自己动手干活的
-        <b>Windows 桌面智能体</b>，也是一个 <b>OpenAI 兼容的大模型聚合网关</b>。
-        两者共用同一把 Key、同一个额度体系。
+        <b>天启（TianQi）是一个「三形态」的 AI 产品</b>：既是一个会自己动手干活的
+        <b>Windows 桌面智能体</b>，也是一个 <b>OpenAI 兼容的大模型聚合网关</b>，
+        还有一个跑在命令行里的<b>终端编码智能体「天启code」</b>。
+        三者共用同一把 Key、同一个额度体系。
       </p>
       <h3>形态一：桌面智能体</h3>
       <p>
@@ -165,6 +167,14 @@
         接口<b>完全兼容 OpenAI 规范</b>：任何支持「自定义 Base URL」的客户端——
         官方 SDK（Python / Node / Java / Go…）、One-API、LobeChat、Cherry Studio、
         Cline、Cursor——把地址和 Key 填进去就能用，零改造成本。
+      </p>
+      <h3>形态三：终端编码智能体（天启code）</h3>
+      <p>
+        给习惯终端的开发者的形态：<b>天启code（v0.0.2）</b>在命令行里运行，
+        <b>编码导向</b>回答（代码块优先、先结论后修复）、启动时<b>自动注入项目概况</b>，
+        还有 <span class="mono">/proj</span> <span class="mono">/tests</span> <span class="mono">/diff</span>
+        三个开发快捷命令；内核与桌面版完全同源（分流 / 规划 / 执行 / 验收 / 会话），
+        Key 也通用。详见<a href="#code" style="text-decoration:underline">终端版：天启code</a>。
       </p>
     </div>
   </section>
@@ -490,10 +500,41 @@ for chunk in stream:
     </div>
   </section>
 
-  <!-- ===== 08 下单付款 ===== -->
+  <!-- ===== 08 天启code ===== -->
+  <section class="sect wrap" id="code">
+    <div class="card">
+      <p class="k">08 / TIANQI CODE</p>
+      <h2>终端编码智能体：天启code</h2>
+      <p>
+        <b>天启code（v0.0.2）</b>是天启的终端形态：不点图标、不开窗口，在命令行里
+        <b>说话即开工</b>。它与桌面版<b>共用同一套内核</b>——任务自动分流、
+        规划 / 执行 / 验收流水线、会话持久化、定时任务、自迭代，一样不缺；
+        并针对编程做了专项强化：
+      </p>
+      <ul class="list">
+        <li><b>编码导向对话</b>：回答以代码为中心，直接给出可运行代码块并标注语言，调试先结论后修复；</li>
+        <li><b>项目概况自动注入</b>：启动时扫描工作目录（git 分支 / 顶层结构 / 测试 / README 摘要 / 构建文件）拼进系统提示，模型第一句话就认识你的项目；</li>
+        <li><b>开发快捷命令</b>：<span class="mono">/proj</span> 项目概况、<span class="mono">/tests</span> 一键跑 pytest、<span class="mono">/diff</span> 变更摘要；</li>
+        <li><b>终端原生体验</b>：品牌 splash、Markdown 渲染回复（代码块带边框与语言标）、git 分支状态显示、会话自动恢复。</li>
+      </ul>
+      <h3>三种方式启动</h3>
+      <div class="pre">方式一  源码包内双击    启动天启code.bat
+方式二  终端运行        python -m agent.code
+方式三  pip 安装后      tianqi-code</div>
+      <p class="note">
+        需要 Python 3.10+ 与天启 Key（与桌面版通用）：
+        <a href="/register" style="text-decoration:underline">一键免费领取 100AP</a>，
+        领到的 Key 填进桌面版「API 接入」或 <span class="mono">python -m agent.setup</span> 即可，
+        天启code 直接复用同一份接入配置。常用命令：<span class="mono">/help</span> 全部命令 ·
+        <span class="mono">/new</span> 新会话 · <span class="mono">q</span> 退出。
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== 09 下单付款 ===== -->
   <section class="sect wrap" id="order">
     <div class="card">
-      <p class="k">08 / ORDER & PAYMENT</p>
+      <p class="k">09 / ORDER & PAYMENT</p>
       <h2>下单付款与拿 Key</h2>
       <ol class="list">
         <li><b>扫码支付</b>：在 <a href="/order" style="text-decoration:underline">下单页</a> 选套餐，扫微信收款码付款（支付宝即将开通）；</li>
@@ -521,10 +562,10 @@ for chunk in stream:
     </div>
   </section>
 
-  <!-- ===== 09 FAQ ===== -->
+  <!-- ===== 10 FAQ ===== -->
   <section class="sect wrap" id="faq">
     <div class="card">
-      <p class="k">09 / FAQ</p>
+      <p class="k">10 / FAQ</p>
       <h2>常见问题</h2>
 
       <h3>Q1：星耀计划是什么？</h3>
@@ -568,10 +609,10 @@ for chunk in stream:
     </div>
   </section>
 
-  <!-- ===== 10 链接 ===== -->
+  <!-- ===== 11 链接 ===== -->
   <section class="sect wrap" id="links">
     <div class="card">
-      <p class="k">10 / LINKS</p>
+      <p class="k">11 / LINKS</p>
       <h2>链接与联系</h2>
       <div class="toc">
         <a href="/"><span>HOME</span>官网首页</a>
