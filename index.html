@@ -493,7 +493,7 @@ Python 文件: 61 个 · 测试: tests/ 含 pytest 用例</pre>
             <ul class="plan-features">
               <li class="quota">每月 2000AP（2 亿 tokens）</li>
               <li>包含曜日全部能力</li>
-              <li>旗舰模型通道</li>
+              <li>旗舰模型通道（含 X1 专线 ×66）</li>
               <li>多任务并行 ×10</li>
               <li>专属客服支持</li>
             </ul>
@@ -571,7 +571,7 @@ Python 文件: 61 个 · 测试: tests/ 含 pytest 用例</pre>
         <div class="faq-list">
           <div class="faq-item reveal">
             <button class="faq-q">星耀计划是什么？怎么领？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
-            <div class="faq-a"><p>星耀计划是天启的<b>免费赠送活动：总共送出 100 亿 tokens，每人 1 亿</b>（= 1000AP），共 100 份、先到先得。凭兑换码到<a href="/redeem" style="text-decoration:underline">兑换页</a>即可领取独立 API Key。<b>额度一次性、用完为止不刷新</b>，仅限使用 ×1 免费模型（标准档 16 款 + 优先档 2 款免费模型，共 18 款，含 GLM-4.7-Flash、GLM-4.6V-Flash 等）；付费模型会返回 403 提示，升级套餐即可解锁全部 57 模型。没码？到<a href="xingyao-apply.html" style="text-decoration:underline">申请页</a>填表报名，审核通过后官方发放，剩余名额<a href="xingyao.html" style="text-decoration:underline">实时可见</a>。</p></div>
+            <div class="faq-a"><p>星耀计划是天启的<b>免费赠送活动：总共送出 100 亿 tokens，每人 1 亿</b>（= 1000AP），共 100 份、先到先得。凭兑换码到<a href="/redeem" style="text-decoration:underline">兑换页</a>即可领取独立 API Key。<b>额度一次性、用完为止不刷新</b>，仅限使用 ×1 免费模型（标准档 16 款 + 优先档 2 款免费模型，共 18 款，含 GLM-4.7-Flash、GLM-4.6V-Flash 等）；付费模型会返回 403 提示，升级套餐即可解锁全部 58 模型。没码？到<a href="xingyao-apply.html" style="text-decoration:underline">申请页</a>填表报名，审核通过后官方发放，剩余名额<a href="xingyao.html" style="text-decoration:underline">实时可见</a>。</p></div>
           </div>
 
           <div class="faq-item reveal">
@@ -585,13 +585,18 @@ Python 文件: 61 个 · 测试: tests/ 含 pytest 用例</pre>
           </div>
 
           <div class="faq-item reveal">
+            <button class="faq-q">X1 是什么？怎么用？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="faq-a"><p><b>X1 是天启的旗舰专线模型</b>（新体系，独立于 V 系列命名）：底座 GLM-5.3，主打<b>极致性能、超高速、高并发、高思考</b>，倍率 = 原模型 ×1.2 = <b>×66</b>。<b>仅星河及以上套餐可用</b>——星火 / 流萤 / 曜日调用会收到 403 并提示升级。用法：任何 OpenAI 兼容客户端把 <code>model</code> 填 <code>X1</code> 即可，网关自动路由到底座；实时倍率见<a href="/docs" style="text-decoration:underline">API 文档</a>模型列表。</p></div>
+          </div>
+
+          <div class="faq-item reveal">
             <button class="faq-q">天启怎么收费？<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
             <div class="faq-a"><p>内测期间<b>星火版（Free）完全免费</b>：可<a href="/register" style="text-decoration:underline">一键免费注册</a>领取每月 100AP（1000 万 tokens），或自带 API Key 直接使用。流萤至无穷五档：<b>扫码支付 → 在「下单」页提交订单 → 管理员确认后自动发 Key</b>（凭订单号随时找回），即买即用，每月额度从 300AP 到 9000AP（1AP = 10 万 tokens）。</p></div>
           </div>
 
           <div class="faq-item reveal">
             <button class="faq-q">订阅套餐能用哪些模型？<svg class="faq-icon" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
-            <div class="faq-a"><p>模型按<b>三级通道</b>开放，套餐越高解锁越多：<b>标准通道</b>（GLM-4.7-Flash 等免费模型、Qwen3-8B 等）星火 / 流萤即可用；<b>优先通道</b>（DeepSeek V3/V4、MiMo v2.6、Qwen3.5/3.6/3.8、GLM-5.3-Flash 等）需曜日及以上；<b>旗舰通道</b>（Kimi K2.7-Code、GLM-5.3、DeepSeek-V4-Pro 等）需星河及以上。未解锁时调用会收到明确提示，升级套餐立即生效。</p></div>
+            <div class="faq-a"><p>模型按<b>三级通道</b>开放，套餐越高解锁越多：<b>标准通道</b>（GLM-4.7-Flash 等免费模型、Qwen3-8B 等）星火 / 流萤即可用；<b>优先通道</b>（DeepSeek V3/V4、MiMo v2.6、Qwen3.5/3.6/3.8、GLM-5.3-Flash 等）需曜日及以上；<b>旗舰通道</b>（<b>X1 旗舰专线</b>、Kimi K2.7-Code、GLM-5.3、DeepSeek-V4-Pro 等）需星河及以上。未解锁时调用会收到明确提示，升级套餐立即生效。</p></div>
           </div>
 
           <div class="faq-item reveal">

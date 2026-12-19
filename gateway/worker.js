@@ -118,6 +118,10 @@ const MODEL_MULT = {
   'zai-org/GLM-5.3': 55,                      // ¥8/¥28 → ¥13.00
   'zai-org/GLM-5.2': 55,                      // ¥8/¥28 → ¥13.00
   'deepseek-ai/DeepSeek-V4-Pro': 64,           // ¥12/¥24 → ¥15.00（官方直连 deepseek-v4-pro 仅 ×24，此处为备用上游）
+  /* —— 天启 X1 · 旗舰专线（新体系，独立于 V 系列）——
+   * 底座 GLM-5.3（硅基流动 zai-org/GLM-5.3，原 ×55），倍率 = 原模型 ×1.2 = 66；
+   * 仅旗舰通道（星河/寰宇/无穷）可用；X1 为网关别名，上游收到底座模型名 */
+  'X1': 66,
 };
 /* 档位默认倍率（新模型未在 MODEL_MULT 列出时的兜底） */
 const TIER_MULT = { standard: 1, priority: 4, flagship: 8 };
@@ -144,6 +148,11 @@ const PLAN_TIERS = {
 function planTiers(planId) {
   return PLAN_TIERS[planId] || ['standard', 'priority', 'flagship'];
 }
+
+/* ---------- X1 · 天启旗舰专线（新体系，独立于 V 系列） ----------
+ * 主打极致性能 / 超高速 / 高并发 / 高思考；仅旗舰通道（星河及以上）可用。
+ * 网关别名路由：对外模型名 X1，转发上游时换成底座模型名；倍率 = 原模型 ×1.2 */
+const X1_MODEL = { id: 'X1', base: 'zai-org/GLM-5.3', tier: 'flagship' };
 
 /* ---------- 基础工具 ---------- */
 
@@ -648,7 +657,7 @@ function pageDocs(request) {
     '    "messages": [{"role": "user", "content": "你好"}]\n' +
     '  }\'' +
     '</div>' +
-    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>每个模型有专属扣费倍率</b>（免费模型一律 ×1，付费模型按上游成本 ×5~×100，见上方模型列表与 /v1/models 的 multiplier 字段）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部。</p>' +
+    '<p class="note" style="margin-top:10px">额度规则：1AP = 10 万 tokens；<b>每个模型有专属扣费倍率</b>（免费模型一律 ×1，付费模型按上游成本 ×5~×100，见上方模型列表与 /v1/models 的 multiplier 字段）；按实际用量计量（流式响应按字符估算，略有浮动）；每 30 天自动重置。模型通道按套餐开放：星火/流萤=标准，曜日=+优先，星河及以上=全部（含 X1 旗舰专线 ×66）。</p>' +
     '</div>' +
     '</section></div>' +
     '<script>fetch("/v1/models").then(function(r){return r.json()}).then(function(j){' +
@@ -959,6 +968,10 @@ async function apiModels(env, request) {
     } catch {}
   }
   let list = [...map];
+  /* X1 · 旗舰专线：虚拟别名模型，旗舰通道（星河起）才列出；星耀 ×1 过滤紧随其后 */
+  if ((!tiers || tiers.includes(X1_MODEL.tier)) && !list.some(([id]) => id === X1_MODEL.id)) {
+    list.push([X1_MODEL.id, X1_MODEL.tier]);
+  }
   /* 星耀计划 Key：仅列出 ×1 免费模型（与聊天门禁同一口径） */
   if (xingyaoOnly) list = list.filter(([id, tier]) => apMult(id, tier) === 1);
   return R(200, {
@@ -1025,14 +1038,21 @@ async function apiChat(request, env, ctx) {
     return errR(400, 'messages 不能为空', 'invalid_request_error');
   }
 
-  const picked = await pickChannel(env, body.model, planTiers(row.plan));
-  if (picked.error) return errR(picked.locked ? 403 : 400, picked.error, picked.locked ? 'tier_locked' : 'invalid_request_error');
+  /* X1 · 旗舰专线：单独门禁（仅星河起），随后按底座模型找上游 */
+  const isX1 = body.model === X1_MODEL.id;
+  if (isX1 && !planTiers(row.plan).includes(X1_MODEL.tier)) {
+    return errR(403, '模型 X1 属于「旗舰」通道，当前套餐未解锁（升级到星河套餐及以上可用）', 'tier_locked');
+  }
+  const picked = await pickChannel(env, isX1 ? X1_MODEL.base : body.model, planTiers(row.plan));
+  if (picked.error) return errR(picked.locked ? 403 : 400,
+    isX1 ? 'X1 专线暂不可用（底座上游未配置），请联系管理员' : picked.error,
+    picked.locked ? 'tier_locked' : 'invalid_request_error');
   const channel = picked.channel;
   const model = body.model || (() => { try { return JSON.parse(channel.models)[0]; } catch { return 'gpt-3.5-turbo'; } })();
 
   /* 星耀计划门禁：一次性赠送额度仅限 ×1 免费模型（上游成本为 0） */
   if (planDef.once && apMult(model, channel.tier) !== 1) {
-    return errR(403, '星耀计划仅限 ×1 免费模型，' + model + ' 为 ×' + apMult(model, channel.tier) + ' 模型；升级套餐即可解锁全部 57 模型', 'plan_model_locked');
+    return errR(403, '星耀计划仅限 ×1 免费模型，' + model + ' 为 ×' + apMult(model, channel.tier) + ' 模型；升级套餐即可解锁全部 58 模型', 'plan_model_locked');
   }
 
   if (row.used >= row.quota_month) {
@@ -1042,15 +1062,18 @@ async function apiChat(request, env, ctx) {
     return errR(429, msg, 'quota_exceeded');
   }
 
-  const upBody = { ...body, model };
+  const upBody = { ...body, model: isX1 ? X1_MODEL.base : model };
   const isStream = !!body.stream;
   const addedOpt = isStream && !upBody.stream_options;
   if (addedOpt) upBody.stream_options = { include_usage: true };
 
+  /* base_url / api_key 防御性清洗：去掉录入时误带的引号/空白，避免拼出非法 URL 或 Bearer 失效（1101/401） */
+  const cleanBase = String(channel.base_url || '').trim().replace(/^["']+|["']+$/g, '').replace(/\/+$/, '');
+  const cleanKey = String(channel.api_key || '').trim().replace(/^["']+|["']+$/g, '');
   const doFetch = () =>
-    fetch(channel.base_url.replace(/\/+$/, '') + '/chat/completions', {
+    fetch(cleanBase + '/chat/completions', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + channel.api_key },
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + cleanKey },
       body: JSON.stringify(upBody),
     });
 
@@ -1298,8 +1321,8 @@ async function handleAdmin(request, env, path) {
       let body;
       try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
       const name = String(body.name || '').trim();
-      const baseUrl = String(body.baseUrl || '').trim().replace(/\/+$/, '');
-      const apiKey = String(body.apiKey || '').trim();
+      const baseUrl = String(body.baseUrl || '').trim().replace(/^["']+|["']+$/g, '').replace(/\/+$/, '');
+      const apiKey = String(body.apiKey || '').trim().replace(/^["']+|["']+$/g, '');
       const models = Array.isArray(body.models) ? body.models.map(String).filter(Boolean) : [];
       const tier = ['standard', 'priority', 'flagship'].includes(body.tier) ? body.tier : 'standard';
       if (!name || !baseUrl || !apiKey || !models.length) return errR(400, 'name / baseUrl / apiKey / models 均不能为空');
