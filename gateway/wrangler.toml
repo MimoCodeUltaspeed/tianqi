@@ -7,6 +7,10 @@ name = "tianqi-gw"
 main = "worker.js"
 compatibility_date = "2024-12-01"
 
+# 备用入口：https://tianqi-gw.tianqigw.workers.dev
+# 主域名 api.tianqi-agent.com 被注册商挂起/故障时，pages.dev 的 _worker.js 会自动切到这里
+workers_dev = true
+
 # api.tianqi-agent.com 自定义域（与控制台绑定一致）
 routes = [
   { pattern = "api.tianqi-agent.com", custom_domain = true }
