@@ -31,6 +31,18 @@ CREATE TABLE IF NOT EXISTS keys (
   note         TEXT DEFAULT ''
 );
 
+-- 福利卡（管理后台发放；已有 Key 兑换：reset 重置卡 / double 双倍卡 / bonus 加量卡）
+-- value：仅 bonus 使用，单位 AP（quota_month += value * 100000）
+CREATE TABLE IF NOT EXISTS cards (
+  code       TEXT PRIMARY KEY,  -- TQC-XXXXX-XXXXX-XXXXX
+  type       TEXT NOT NULL,     -- reset | double | bonus
+  value      INTEGER DEFAULT 0,
+  used       INTEGER DEFAULT 0,
+  created_at INTEGER,
+  used_at    INTEGER,
+  used_by    TEXT DEFAULT ''    -- 领取的 API Key
+);
+
 -- 上游渠道（聚合的模型服务商，管理后台配置）
 CREATE TABLE IF NOT EXISTS channels (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
