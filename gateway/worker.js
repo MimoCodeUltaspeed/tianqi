@@ -15,8 +15,9 @@
  *   GET  /docs                API 文档页
  *   GET  /admin               管理后台（首次访问设置管理密钥）
  *   POST /api/redeem          兑换码 → API Key
- *   POST /api/card/redeem     福利卡（重置卡/双倍卡/加量卡）→ 给已有 Key 生效
- *   GET  /api/status?key=     查询 Key 额度
+ *   GET  /api/grants?key=     查询该 Key 的福利记录（重置卡 / 双倍额度 / 加量额度）
+ *   POST /api/grants/ack      客户端弹窗展示后标记已读
+ *   GET  /api/status?key=     查询 Key 额度（含福利汇总 welfare）
  *   GET  /v1/models           OpenAI 兼容 · 模型列表
  *   POST /v1/chat/completions OpenAI 兼容 · 对话（流式 + 非流式）
  *   /api/admin/*              管理 API（请求头 X-Admin-Key）
@@ -196,15 +197,29 @@ function genCode() {
   return 'TQ-' + pick(5) + '-' + pick(5) + '-' + pick(5);
 }
 
-/* ---------- 福利卡（发放给已有 Key 加量：重置卡 / 双倍卡 / 加量卡） ---------- */
+/* ---------- 福利发放（后台按 Key 直接生效，客户端首页横幅/弹窗展示） ----------
+ * reset  重置卡：已用额度归零 + 重新开始 30 天周期（一次性套餐只归零）
+ * double 双倍额度：额度上限 ×2（可叠加）
+ * bonus  加量额度：额度上限 + value AP */
 const CARD_TYPES = {
   reset: { id: 'reset', name: '重置卡', desc: '已用额度归零，重新开始 30 天周期（一次性套餐只归零）' },
-  double: { id: 'double', name: '双倍卡', desc: '额度上限翻倍（×2，可叠加）' },
-  bonus: { id: 'bonus', name: '加量卡', desc: '额度上限增加指定 AP' },
+  double: { id: 'double', name: '双倍额度', desc: '额度上限翻倍（×2，可叠加）' },
+  bonus: { id: 'bonus', name: '加量额度', desc: '额度上限增加指定 AP' },
 };
 function genCardCode() {
-  /* TQ-XXXXX-XXXXX-XXXXX → TQC-XXXXX-XXXXX-XXXXX（与兑换码区分前缀） */
-  return 'TQC-' + genCode().slice(3);
+  /* 福利记录编号：GRT-XXXXX-XXXXX-XXXXX（仅后台审计用，不再对外兑换） */
+  return 'GRT-' + genCode().slice(3);
+}
+/* 福利汇总（供 /api/status 与 /api/grants 共用） */
+function sumGrants(rows) {
+  const s = { reset: 0, double: 0, bonus_ap: 0, total: 0 };
+  for (const g of rows || []) {
+    s.total++;
+    if (g.type === 'reset') s.reset++;
+    else if (g.type === 'double') s.double++;
+    else if (g.type === 'bonus') s.bonus_ap += parseInt(g.value, 10) || 0;
+  }
+  return s;
 }
 
 async function sha256(s) {
@@ -251,9 +266,20 @@ async function ensureInit(env) {
       "CREATE TABLE IF NOT EXISTS applies (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, contact TEXT NOT NULL, platform TEXT NOT NULL, note TEXT DEFAULT '', status TEXT DEFAULT 'pending', code TEXT DEFAULT '', created_at INTEGER, done_at INTEGER)"
     ),
     db.prepare(
-      "CREATE TABLE IF NOT EXISTS cards (code TEXT PRIMARY KEY, type TEXT NOT NULL, value INTEGER DEFAULT 0, used INTEGER DEFAULT 0, created_at INTEGER, used_at INTEGER, used_by TEXT DEFAULT '')"
+      "CREATE TABLE IF NOT EXISTS cards (code TEXT PRIMARY KEY, type TEXT NOT NULL, value INTEGER DEFAULT 0, used INTEGER DEFAULT 0, created_at INTEGER, used_at INTEGER, used_by TEXT DEFAULT '', seen INTEGER DEFAULT 0, seen_at INTEGER)"
     ),
   ]);
+  /* 兼容旧库：cards 缺 seen/seen_at 列时自动补上（福利发放 → 客户端弹窗已读标记） */
+  try {
+    const ccols = await db.prepare('PRAGMA table_info(cards)').all();
+    const cnames = (ccols.results || []).map((c) => c.name);
+    if (cnames.length && !cnames.includes('seen')) {
+      await db.prepare('ALTER TABLE cards ADD COLUMN seen INTEGER DEFAULT 0').run();
+    }
+    if (cnames.length && !cnames.includes('seen_at')) {
+      await db.prepare('ALTER TABLE cards ADD COLUMN seen_at INTEGER').run();
+    }
+  } catch {}
   /* 兼容旧库：channels 缺 tier 列时自动补上 */
   try {
     const cols = await db.prepare('PRAGMA table_info(channels)').all();
@@ -464,16 +490,6 @@ function pageRedeem() {
     '<div id="out" style="margin-top:20px"></div>' +
     '</div>' +
     '<p class="note" style="text-align:center;margin-top:16px">兑换后请妥善保管 Key · 每个兑换码只能用一次 · <a href="/docs" style="text-decoration:underline">怎么用？看文档</a></p>' +
-    '<div class="card" style="margin-top:22px">' +
-    '<h2 class="st">已有 Key？兑换福利卡（重置 / 双倍 / 加量）</h2>' +
-    '<p class="note" style="margin-bottom:12px">用管理员发放的福利卡给现有 API Key 加量：<b>重置卡</b>=已用额度归零回满，<b>双倍卡</b>=额度上限 ×2，<b>加量卡</b>=额度上限 +N AP</p>' +
-    '<label>福利卡卡密（形如 TQC-XXXXX-XXXXX-XXXXX）</label>' +
-    '<input id="fcode" placeholder="TQC-XXXXX-XXXXX-XXXXX" autocomplete="off">' +
-    '<label>你的 API Key（sk-tq-…）</label>' +
-    '<input id="fkey" placeholder="sk-tq-..." autocomplete="off">' +
-    '<button class="btn btn-s btn-lg" id="fbtn" style="width:100%;margin-top:18px">立即兑换福利卡</button>' +
-    '<div id="fout" style="margin-top:20px"></div>' +
-    '</div>' +
     '</section></div>' +
     '<script>' +
     'document.getElementById("btn").addEventListener("click", function(){' +
@@ -494,21 +510,6 @@ function pageRedeem() {
     'var t=document.createElement("textarea");t.value=d.key;document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(e){}t.remove();this.innerText="已复制 ✓";' +
     '});' +
     '});' +
-    '});' +
-    'document.getElementById("fbtn").addEventListener("click", function(){' +
-    'var out=document.getElementById("fout"),code=document.getElementById("fcode").value.trim().toUpperCase(),key=document.getElementById("fkey").value.trim();' +
-    'if(!code){out.innerHTML="<p class=warn>请输入福利卡卡密</p>";return}' +
-    'if(!key){out.innerHTML="<p class=warn>请输入你的 API Key</p>";return}' +
-    'out.innerHTML="<p class=note>领取中…</p>";' +
-    'fetch("/api/card/redeem",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:code,key:key})})' +
-    '.then(function(r){return r.json().then(function(j){return {s:r.status,j:j}})})' +
-    '.then(function(x){' +
-    'if(x.s!==200){out.innerHTML="<p class=bad>✕ "+(x.j&&x.j.error?x.j.error.message:"兑换失败")+"</p>";return}' +
-    'var d=x.j;' +
-    'out.innerHTML="<p class=ok>✓ "+d.message+"</p>"+' +
-    '"<p style=margin-top:10px>套餐：<b>"+d.plan_name+"</b> · 已用 "+(d.used/100000).toFixed(3)+"AP / 总额度 <b>"+d.quota_ap+"AP</b></p>"+' +
-    '"<p class=note>想确认最新额度，可到 <a href=/status style=text-decoration:underline>/status</a> 再查询一次</p>";' +
-    '}).catch(function(){out.innerHTML="<p class=bad>网络错误，请重试</p>"});' +
     '});' +
     '</script>'
   );
@@ -649,9 +650,7 @@ function pageStatus() {
     '<input id="key" placeholder="sk-tq-..." autocomplete="off">' +
     '<button class="btn btn-s btn-lg" id="btn" style="width:100%;margin-top:18px">查询额度</button>' +
     '<div id="out" style="margin-top:20px"></div>' +
-    '</div>' +
-    '<p class="note" style="text-align:center;margin-top:16px">收到福利卡（重置卡 / 双倍卡 / 加量卡）？<a href="/redeem" style="text-decoration:underline">去兑换给额度加量 →</a></p>' +
-    '</section></div>' +
+    '</div></section></div>' +
     '<script>' +
     'document.getElementById("btn").addEventListener("click",function(){' +
     'var out=document.getElementById("out"),k=document.getElementById("key").value.trim();' +
@@ -728,21 +727,21 @@ function pageAdmin() {
     '<div class="card"><h2 class="st">运营统计</h2><div id="stats" class="grid3"></div></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">订单管理（确认收款 → 自动发 Key）</h2><div id="olist"><p class="note">加载中…</p></div></div>' +
     '<div class="card" style="margin-top:16px"><h2 class="st">星耀计划申请（通过 → 自动分配兑换码）</h2><div id="xpool" class="note" style="margin-bottom:10px">加载中…</div><div id="alist"><p class="note">加载中…</p></div></div>' +
-    '<div class="card" style="margin-top:16px"><h2 class="st">🎁 福利中心（额度重置 / 福利卡发放）</h2>' +
+    '<div class="card" style="margin-top:16px"><h2 class="st">🎁 福利中心（额度重置 / 发放福利）</h2>' +
     '<p class="note" id="wreset">加载中…</p>' +
     '<button class="btn btn-s" id="rallbtn" style="margin-top:10px;padding:.7em 1.8em;background:#3DDC97;color:#06231a;border:none">🎁 一键重置全部 Key 额度</button>' +
     '<p class="note" style="margin-top:8px">把全部 API Key 的已用额度归零，并重新开始 30 天周期（一次性套餐只归零）——送福利用；点击后二次确认，立即生效、不可撤销。</p>' +
-    '<h2 class="st" style="margin-top:22px">发放福利卡（给已有 Key 加量）</h2>' +
+    '<h2 class="st" style="margin-top:22px">发放福利（按 Key 直接生效 · 客户端首页横幅/弹窗展示）</h2>' +
     '<div class="grid3">' +
-    '<div><label>卡片类型</label><select id="ftype">' +
-    '<option value="reset">重置卡（额度归零回满）</option>' +
-    '<option value="double">双倍卡（额度上限 ×2）</option>' +
-    '<option value="bonus">加量卡（上限 +N AP）</option>' +
+    '<div><label>发放给哪个 Key</label><select id="wkey"><option value="">（加载 Key 列表中…）</option></select></div>' +
+    '<div><label>福利类型</label><select id="ftype">' +
+    '<option value="reset">重置卡（已用归零 + 新周期）</option>' +
+    '<option value="double">双倍额度（上限 ×2）</option>' +
+    '<option value="bonus">加量额度（上限 +N AP）</option>' +
     '</select></div>' +
-    '<div><label>面值（仅加量卡，单位 AP）</label><input id="fvalue" type="number" value="100" min="1" max="100000"></div>' +
-    '<div><label>数量</label><input id="fcount" type="number" value="5" min="1" max="100"></div>' +
+    '<div><label>面值（仅加量额度，单位 AP）</label><input id="fvalue" type="number" value="100" min="1" max="100000"></div>' +
     '</div>' +
-    '<button class="btn btn-s" id="fgen" style="margin-top:14px;padding:.7em 1.8em">生成福利卡</button>' +
+    '<button class="btn btn-s" id="fgen" style="margin-top:14px;padding:.7em 1.8em">发放福利</button>' +
     '<div id="fgout" style="margin-top:14px"></div>' +
     '<div id="fclist" style="margin-top:16px"></div>' +
     '</div>' +
@@ -802,13 +801,17 @@ function pageAdmin() {
     '});' +
     'loadChannels();loadCodes();loadKeys();loadSettings();loadOrders();loadApplies();loadWelfare();' +
     '}' +
-    'var CTN={reset:"重置卡",double:"双倍卡",bonus:"加量卡"};' +
+    'var CTN={reset:"重置卡",double:"双倍额度",bonus:"加量额度"};' +
     'function loadWelfare(){api("/api/admin/cards").then(function(x){' +
     'if(x.s!==200)return;var r=x.j.reset;' +
     'document.getElementById("wreset").innerHTML=r?("上次全量重置："+ts(r.at)+" · 共 "+r.count+" 个 Key"):"尚未执行过全量重置";' +
-    'var h="<table><tr><th>卡密</th><th>类型</th><th>面值</th><th>状态</th><th>领取 Key</th><th>生成时间</th></tr>";' +
-    'x.j.cards.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(CTN[c.type]||c.type)+"</td><td>"+(c.type==="bonus"?("+"+c.value+"AP"):c.type==="double"?"额度×2":"-")+"</td><td>"+(c.used===1?"<span class=ok>已领取</span>":"<span class=note>未使用</span>")+"</td><td class=mono>"+(c.used_by?esc(c.used_by):"-")+"</td><td class=note>"+ts(c.created_at)+"</td></tr>"});' +
-    'document.getElementById("fclist").innerHTML=x.j.cards.length?(h+"</table>"):"<p class=note>暂无福利卡——上面生成后会出现在这里</p>";' +
+    'var h="<table><tr><th>编号</th><th>类型</th><th>面值</th><th>发放给 Key</th><th>生效时间</th><th>客户端展示</th></tr>";' +
+    'x.j.cards.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(CTN[c.type]||c.type)+"</td><td>"+(c.type==="bonus"?("+"+c.value+"AP"):c.type==="double"?"额度×2":"-")+"</td><td class=mono>"+esc(c.used_by||"-")+"</td><td class=note>"+ts(c.used_at||c.created_at)+"</td><td>"+(c.seen===1?"<span class=ok>已弹窗展示</span>":"<span class=warn>待展示</span>")+"</td></tr>"});' +
+    'document.getElementById("fclist").innerHTML=x.j.cards.length?(h+"</table>"):"<p class=note>暂无福利发放记录——上面发放后会出现在这里</p>";' +
+    '});' +
+    'api("/api/admin/keys").then(function(x){if(x.s!==200)return;var ks=x.j.keys||[],sel=document.getElementById("wkey"),cur=sel.value;' +
+    'sel.innerHTML=ks.length?ks.map(function(k){return "<option value="+esc(k.key)+">"+esc(PN[k.plan]||k.plan)+" · "+esc(k.key)+" · 已用 "+(k.used/100000).toFixed(1)+"/"+(k.quota_month/100000).toFixed(0)+"AP</option>"}).join(""):"<option value=>（还没有 Key）</option>";' +
+    'if(cur)sel.value=cur;' +
     '});}' +
     'document.getElementById("rallbtn").addEventListener("click",function(){' +
     'if(!confirm("确认一键重置全部 API Key 的额度？\\n\\n所有 Key 的已用额度将归零并重新开始 30 天周期（送福利）。\\n此操作不可撤销！"))return;' +
@@ -818,11 +821,14 @@ function pageAdmin() {
     'alert("已重置 "+x.j.keys_reset+" 个 Key 的额度 ✓");loadWelfare();loadKeys();' +
     '});});' +
     'document.getElementById("fgen").addEventListener("click",function(){' +
-    'var type=document.getElementById("ftype").value,value=parseInt(document.getElementById("fvalue").value,10)||0,count=parseInt(document.getElementById("fcount").value,10)||1;' +
-    'api("/api/admin/cards",{method:"POST",body:{type:type,value:value,count:count}}).then(function(x){' +
-    'if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"生成失败");return}' +
-    'document.getElementById("fgout").innerHTML="<p class=ok>已生成 "+x.j.codes.length+" 张"+CTN[type]+"：</p><div class=pre>"+x.j.codes.join("\\n")+"</div>";' +
-    'loadWelfare();' +
+    'var key=document.getElementById("wkey").value,type=document.getElementById("ftype").value,value=parseInt(document.getElementById("fvalue").value,10)||0;' +
+    'if(!key){alert("请先选择要发放福利的 Key");return}' +
+    'var tip=type==="reset"?"确认给该 Key 发放【重置卡】：已用额度归零并重新开始 30 天周期？":type==="double"?"确认给该 Key 发放【双倍额度】：额度上限翻倍（×2）？":"确认给该 Key 发放【加量额度】：额度上限 +"+value+"AP？";' +
+    'if(!confirm(tip))return;' +
+    'api("/api/admin/cards",{method:"POST",body:{key:key,type:type,value:value}}).then(function(x){' +
+    'if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"发放失败");return}' +
+    'document.getElementById("fgout").innerHTML="<p class=ok>✓ "+esc(x.j.message)+"（当前额度 "+x.j.quota_ap+"AP，已用 "+(x.j.used/100000).toFixed(2)+"AP）——客户端下次启动/轮询即弹窗展示</p>";' +
+    'loadWelfare();loadKeys();' +
     '});});' +
     'function loadOrders(){api("/api/admin/orders").then(function(x){if(x.s!==200)return;var os=x.j.orders||[];window.__orders=os;if(!os.length){document.getElementById("olist").innerHTML="<p class=note>暂无订单——买家在官网「下单」页提交后会出现在这里</p>";return}var h="<table><tr><th>订单号</th><th>套餐</th><th>金额</th><th>联系方式</th><th>备注</th><th>状态</th><th>时间</th><th></th></tr>";os.forEach(function(o,i){var st=o.status==="pending"?"<span class=warn>待确认</span>":o.status==="paid"?"<span class=ok>已发 Key</span>":"<span class=bad>已拒绝</span>";h+="<tr><td class=mono>"+esc(o.order_no)+"</td><td>"+esc(PN[o.plan]||o.plan)+"</td><td>¥"+esc(o.price)+"</td><td>"+esc(o.contact)+"</td><td>"+esc(o.note)+"</td><td>"+st+"</td><td>"+ts(o.created_at)+"</td><td>";if(o.status==="pending"){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px;margin-right:6px onclick=odoIdx("+i+",1)>✓ 确认收款</button><button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=odoIdx("+i+",2)>拒绝</button>"}else if(o.status==="paid"&&o.key){h+="<button class=btn-g style=padding:2px 10px;border:1px solid var(--bd);border-radius:999px onclick=ckeyIdx("+i+")>复制 Key</button>"}h+="</td></tr>"});h+="</table>";document.getElementById("olist").innerHTML=h;});}' +
     'window.odoIdx=function(i,act){var o=(window.__orders||[])[i];if(!o)return;var a=act===1?"confirm":"reject";if(a==="confirm"&&!confirm("确认已收到 ¥"+o.price+"（套餐 "+o.plan+"）？\\n确认后自动生成 API Key 并展示给买家"))return;if(a==="reject"&&!confirm("拒绝该订单？"))return;api("/api/admin/order-do",{method:"POST",body:{no:o.order_no,action:a}}).then(function(x){if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"操作失败");return}loadOrders()})};' +
@@ -923,70 +929,45 @@ async function apiRedeem(request, env) {
   });
 }
 
-/* 福利卡兑换：给已有 Key 加量
- *   reset  重置卡：used 归零 + 重新开始 30 天周期（一次性套餐只归零）
- *   double 双倍卡：quota_month × 2（可叠加）
- *   bonus  加量卡：quota_month += value * AP
- * 卡密先条件占用（used 0→1 原子），生效失败自动退回卡片 */
-async function apiCardRedeem(request, env) {
+/* 福利记录查询（客户端启动/定时轮询：拿未展示的福利弹窗 + 全部福利做首页横幅）
+ * 返回 grants（最近 50 条，含 type_name）、unseen（seen=0）、welfare（汇总） */
+async function apiGrants(request, env) {
+  const key = (new URL(request.url).searchParams.get('key') || '').trim();
+  if (!key) return errR(400, '请提供 key 参数');
+  const row = await env.DB.prepare('SELECT key FROM keys WHERE key=?').bind(key).first();
+  if (!row) return errR(404, 'Key 不存在');
+  const rows = (await env.DB.prepare(
+    'SELECT code AS id, type, value, created_at, seen, seen_at FROM cards WHERE used_by=? ORDER BY created_at DESC LIMIT 50'
+  ).bind(key).all()).results;
+  const grants = rows.map((r) => ({ ...r, type_name: (CARD_TYPES[r.type] || {}).name || r.type }));
+  const unseen = grants.filter((g) => g.seen !== 1);
+  return R(200, { grants, unseen, welfare: sumGrants(grants) });
+}
+
+/* 客户端弹窗展示后标记已读：body {key, ids?: [记录编号]}；省略 ids = 该 Key 全部未读 */
+async function apiGrantsAck(request, env) {
   let body;
   try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
-  const code = String((body && body.code) || '').trim().toUpperCase();
   const key = String((body && body.key) || '').trim();
-  if (!code) return errR(400, '请提供福利卡卡密');
-  if (!key) return errR(400, '请提供要加量的 API Key');
-
-  const card = await env.DB.prepare('SELECT * FROM cards WHERE code=?').bind(code).first();
-  if (!card) return errR(404, '福利卡不存在，请核对卡密');
-  if (card.used === 1) return errR(409, '该福利卡已被使用');
-  const ct = CARD_TYPES[card.type];
-  if (!ct) return errR(400, '福利卡类型无效，请联系管理员');
-
-  const krow = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
-  if (!krow) return errR(404, 'API Key 不存在，请核对后再试');
-  if (krow.status !== 'active') return errR(403, '该 Key 已被停用，无法使用福利卡');
-
+  if (!key) return errR(400, '请提供 key');
+  const row = await env.DB.prepare('SELECT key FROM keys WHERE key=?').bind(key).first();
+  if (!row) return errR(404, 'Key 不存在');
   const now = Date.now();
-  const claim = await env.DB.prepare(
-    'UPDATE cards SET used=1, used_at=?, used_by=? WHERE code=? AND used=0'
-  ).bind(now, key, code).run();
-  if (!claim.meta || claim.meta.changes !== 1) return errR(409, '该福利卡已被使用');
-
-  const planDef = PLANS[krow.plan] || {};
-  try {
-    if (card.type === 'reset') {
-      await env.DB.prepare('UPDATE keys SET used=0, period_start=? WHERE key=?').bind(now, key).run();
-    } else if (card.type === 'double') {
-      await env.DB.prepare('UPDATE keys SET quota_month = quota_month * 2 WHERE key=?').bind(key).run();
-    } else if (card.type === 'bonus') {
-      const ap = Math.max(0, parseInt(card.value, 10) || 0);
-      await env.DB.prepare('UPDATE keys SET quota_month = quota_month + ? WHERE key=?').bind(ap * AP, key).run();
-    }
-  } catch (e) {
-    /* 生效失败 → 退回卡片，避免卡密白丢 */
-    await env.DB.prepare("UPDATE cards SET used=0, used_at=NULL, used_by='' WHERE code=?").bind(code).run();
-    throw e;
+  const ids = Array.isArray(body.ids) ? body.ids.map(String).filter(Boolean).slice(0, 100) : [];
+  let acked = 0;
+  if (ids.length) {
+    const ph = ids.map(() => '?').join(',');
+    const r = await env.DB.prepare(
+      `UPDATE cards SET seen=1, seen_at=? WHERE used_by=? AND seen=0 AND code IN (${ph})`
+    ).bind(now, key, ...ids).run();
+    acked = (r.meta && r.meta.changes) || 0;
+  } else {
+    const r = await env.DB.prepare(
+      'UPDATE cards SET seen=1, seen_at=? WHERE used_by=? AND seen=0'
+    ).bind(now, key).run();
+    acked = (r.meta && r.meta.changes) || 0;
   }
-
-  const fresh = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
-  const bonusAp = parseInt(card.value, 10) || 0;
-  const msg = card.type === 'reset'
-    ? '重置卡已生效：已用额度已归零，额度回满'
-    : card.type === 'double'
-      ? '双倍卡已生效：额度上限已翻倍'
-      : '加量卡已生效：额度上限 +' + bonusAp + 'AP';
-  return R(200, {
-    ok: true,
-    type: card.type,
-    type_name: ct.name,
-    message: msg,
-    plan: fresh.plan,
-    plan_name: (PLANS[fresh.plan] || {}).name || fresh.plan,
-    quota: fresh.quota_month,
-    quota_ap: Math.round(fresh.quota_month / AP),
-    used: fresh.used,
-    resets_at: planDef.once ? null : fresh.period_start + PERIOD_MS,
-  });
+  return R(200, { ok: true, acked });
 }
 
 /* 一键注册：免费发星火 Key（100AP/月刷新，仅 ×1 免费模型）
@@ -1026,6 +1007,10 @@ async function apiStatus(request, env) {
   let row = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
   if (!row) return errR(404, 'Key 不存在');
   const once = !!(PLANS[row.plan] || {}).once;
+  /* 福利记录（客户端查询额度时一并展示：重置卡 / 双倍额度 / 加量额度） */
+  const grantRows = (await env.DB.prepare(
+    'SELECT code AS id, type, value, created_at, seen FROM cards WHERE used_by=? ORDER BY created_at DESC LIMIT 50'
+  ).bind(key).all()).results;
   return R(200, {
     plan: row.plan,
     plan_name: (PLANS[row.plan] || {}).name || row.plan,
@@ -1036,6 +1021,8 @@ async function apiStatus(request, env) {
     resets_at: once ? null : row.period_start + PERIOD_MS,
     once,   // true = 一次性额度（星耀计划），用完为止不刷新
     status: row.status,
+    welfare: sumGrants(grantRows),   // {reset, double, bonus_ap, total}
+    grants: grantRows,
   });
 }
 
@@ -1473,11 +1460,12 @@ async function handleAdmin(request, env, path) {
     return R(200, { ok: true, at: now, keys_reset: count });
   }
 
-  /* 福利卡：列表 + 上次全量重置记录 / 生成（重置卡 reset · 双倍卡 double · 加量卡 bonus） */
+  /* 福利发放：列表（含客户端展示状态）+ 按 Key 直接发放（重置卡 / 双倍额度 / 加量额度）
+   * 发放即生效，同时写入 cards 记录（seen=0），客户端启动/轮询 /api/grants 时弹窗展示 */
   if (path === '/api/admin/cards') {
     if (request.method === 'GET') {
       const rows = (await env.DB.prepare(
-        'SELECT code, type, value, used, created_at, used_at, used_by FROM cards ORDER BY created_at DESC LIMIT 200'
+        'SELECT code, type, value, used, created_at, used_at, used_by, seen, seen_at FROM cards ORDER BY created_at DESC LIMIT 200'
       ).all()).results;
       let reset = null;
       try {
@@ -1489,23 +1477,39 @@ async function handleAdmin(request, env, path) {
     if (request.method === 'POST') {
       let body;
       try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+      const key = String(body.key || '').trim();
       const type = String(body.type || '');
-      if (!CARD_TYPES[type]) return errR(400, '卡类型无效，可选：' + Object.keys(CARD_TYPES).join(' / '));
-      const count = Math.min(100, Math.max(1, parseInt(body.count, 10) || 1));
+      if (!key) return errR(400, '请选择要发放福利的 API Key');
+      if (!CARD_TYPES[type]) return errR(400, '福利类型无效，可选：' + Object.keys(CARD_TYPES).join(' / '));
+      const krow = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
+      if (!krow) return errR(404, 'API Key 不存在，请核对');
       let value = 0;
       if (type === 'bonus') {
         value = parseInt(body.value, 10) || 0;
-        if (value < 1 || value > 100000) return errR(400, '加量卡面值须为 1~100000 AP 的整数');
+        if (value < 1 || value > 100000) return errR(400, '加量面值须为 1~100000 AP 的整数');
       }
-      const codes = [];
-      for (let i = 0; i < count; i++) codes.push(genCardCode());
       const now = Date.now();
-      await env.DB.batch(
-        codes.map((c) => env.DB.prepare(
-          'INSERT INTO cards (code, type, value, used, created_at) VALUES (?,?,?,0,?)'
-        ).bind(c, type, value, now))
-      );
-      return R(200, { codes, type, value });
+      if (type === 'reset') {
+        await env.DB.prepare('UPDATE keys SET used=0, period_start=? WHERE key=?').bind(now, key).run();
+      } else if (type === 'double') {
+        await env.DB.prepare('UPDATE keys SET quota_month = quota_month * 2 WHERE key=?').bind(key).run();
+      } else {
+        await env.DB.prepare('UPDATE keys SET quota_month = quota_month + ? WHERE key=?').bind(value * AP, key).run();
+      }
+      const code = genCardCode();
+      await env.DB.prepare(
+        'INSERT INTO cards (code, type, value, used, created_at, used_at, used_by, seen) VALUES (?,?,?,1,?,?,?,0)'
+      ).bind(code, type, value, now, now, key).run();
+      const fresh = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
+      const msg = type === 'reset'
+        ? '已发放【重置卡】：该 Key 已用额度归零，30 天周期重新开始'
+        : type === 'double'
+          ? '已发放【双倍额度】：该 Key 额度上限已翻倍（×2）'
+          : '已发放【加量额度】：该 Key 额度上限 +' + value + 'AP';
+      return R(200, {
+        ok: true, id: code, type, type_name: CARD_TYPES[type].name, key, message: msg,
+        quota_ap: Math.round(fresh.quota_month / AP), used: fresh.used, created_at: now,
+      });
     }
   }
 
@@ -1645,7 +1649,8 @@ export default {
       if (path === '/api/order' && method === 'POST') return apiOrderCreate(request, env);
       if (path === '/api/order' && method === 'GET') return apiOrderGet(request, env);
       if (path === '/api/redeem' && method === 'POST') return apiRedeem(request, env);
-      if (path === '/api/card/redeem' && method === 'POST') return apiCardRedeem(request, env);
+      if (path === '/api/grants' && method === 'GET') return apiGrants(request, env);
+      if (path === '/api/grants/ack' && method === 'POST') return apiGrantsAck(request, env);
       if (path === '/api/register' && method === 'POST') return apiRegister(request, env);
       if (path === '/api/status' && method === 'GET') return apiStatus(request, env);
       if (path === '/api/xingyao/stats' && method === 'GET') return apiXingyaoStats(env);

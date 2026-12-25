@@ -31,16 +31,19 @@ CREATE TABLE IF NOT EXISTS keys (
   note         TEXT DEFAULT ''
 );
 
--- 福利卡（管理后台发放；已有 Key 兑换：reset 重置卡 / double 双倍卡 / bonus 加量卡）
--- value：仅 bonus 使用，单位 AP（quota_month += value * 100000）
+-- 福利发放记录（管理后台按 Key 直接发放生效；客户端首页横幅/弹窗展示）
+-- type：reset 重置卡 / double 双倍额度 / bonus 加量额度（value 单位 AP，quota_month += value * 100000）
+-- seen：0=客户端尚未弹窗展示，1=已展示（客户端 POST /api/grants/ack 标记）
 CREATE TABLE IF NOT EXISTS cards (
-  code       TEXT PRIMARY KEY,  -- TQC-XXXXX-XXXXX-XXXXX
+  code       TEXT PRIMARY KEY,  -- GRT-XXXXX-XXXXX-XXXXX（记录编号）
   type       TEXT NOT NULL,     -- reset | double | bonus
   value      INTEGER DEFAULT 0,
-  used       INTEGER DEFAULT 0,
+  used       INTEGER DEFAULT 1, -- 已直接生效
   created_at INTEGER,
   used_at    INTEGER,
-  used_by    TEXT DEFAULT ''    -- 领取的 API Key
+  used_by    TEXT DEFAULT '',   -- 发放到的 API Key
+  seen       INTEGER DEFAULT 0,
+  seen_at    INTEGER
 );
 
 -- 上游渠道（聚合的模型服务商，管理后台配置）
