@@ -200,11 +200,13 @@ function genCode() {
 /* ---------- 福利发放（后台按 Key 直接生效，客户端首页横幅/弹窗展示） ----------
  * reset  重置卡：已用额度归零 + 重新开始 30 天周期（一次性套餐只归零）
  * double 双倍额度：额度上限 ×2（可叠加）
- * bonus  加量额度：额度上限 + value AP */
+ * bonus  加量额度：额度上限 + value AP
+ * extend 延期卡：下次额度刷新时间顺延 + value 天（一次性套餐无周期，不能延期） */
 const CARD_TYPES = {
   reset: { id: 'reset', name: '重置卡', desc: '已用额度归零，重新开始 30 天周期（一次性套餐只归零）' },
   double: { id: 'double', name: '双倍额度', desc: '额度上限翻倍（×2，可叠加）' },
   bonus: { id: 'bonus', name: '加量额度', desc: '额度上限增加指定 AP' },
+  extend: { id: 'extend', name: '延期卡', desc: '下次额度刷新时间顺延指定天数' },
 };
 function genCardCode() {
   /* 福利记录编号：GRT-XXXXX-XXXXX-XXXXX（仅后台审计用，不再对外兑换） */
@@ -212,12 +214,13 @@ function genCardCode() {
 }
 /* 福利汇总（供 /api/status 与 /api/grants 共用） */
 function sumGrants(rows) {
-  const s = { reset: 0, double: 0, bonus_ap: 0, total: 0 };
+  const s = { reset: 0, double: 0, bonus_ap: 0, extend_days: 0, total: 0 };
   for (const g of rows || []) {
     s.total++;
     if (g.type === 'reset') s.reset++;
     else if (g.type === 'double') s.double++;
     else if (g.type === 'bonus') s.bonus_ap += parseInt(g.value, 10) || 0;
+    else if (g.type === 'extend') s.extend_days += parseInt(g.value, 10) || 0;
   }
   return s;
 }
@@ -738,8 +741,9 @@ function pageAdmin() {
     '<option value="reset">重置卡（已用归零 + 新周期）</option>' +
     '<option value="double">双倍额度（上限 ×2）</option>' +
     '<option value="bonus">加量额度（上限 +N AP）</option>' +
+    '<option value="extend">延期卡（下次刷新顺延 +N 天）</option>' +
     '</select></div>' +
-    '<div><label>面值（仅加量额度，单位 AP）</label><input id="fvalue" type="number" value="100" min="1" max="100000"></div>' +
+    '<div><label>面值（加量=AP / 延期=天）</label><input id="fvalue" type="number" value="100" min="1" max="100000"></div>' +
     '</div>' +
     '<button class="btn btn-s" id="fgen" style="margin-top:14px;padding:.7em 1.8em">发放福利</button>' +
     '<div id="fgout" style="margin-top:14px"></div>' +
@@ -801,12 +805,12 @@ function pageAdmin() {
     '});' +
     'loadChannels();loadCodes();loadKeys();loadSettings();loadOrders();loadApplies();loadWelfare();' +
     '}' +
-    'var CTN={reset:"重置卡",double:"双倍额度",bonus:"加量额度"};' +
+    'var CTN={reset:"重置卡",double:"双倍额度",bonus:"加量额度",extend:"延期卡"};' +
     'function loadWelfare(){api("/api/admin/cards").then(function(x){' +
     'if(x.s!==200)return;var r=x.j.reset;' +
     'document.getElementById("wreset").innerHTML=r?("上次全量重置："+ts(r.at)+" · 共 "+r.count+" 个 Key"):"尚未执行过全量重置";' +
     'var h="<table><tr><th>编号</th><th>类型</th><th>面值</th><th>发放给 Key</th><th>生效时间</th><th>客户端展示</th></tr>";' +
-    'x.j.cards.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(CTN[c.type]||c.type)+"</td><td>"+(c.type==="bonus"?("+"+c.value+"AP"):c.type==="double"?"额度×2":"-")+"</td><td class=mono>"+esc(c.used_by||"-")+"</td><td class=note>"+ts(c.used_at||c.created_at)+"</td><td>"+(c.seen===1?"<span class=ok>已弹窗展示</span>":"<span class=warn>待展示</span>")+"</td></tr>"});' +
+    'x.j.cards.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(CTN[c.type]||c.type)+"</td><td>"+(c.type==="bonus"?("+"+c.value+"AP"):c.type==="extend"?("+"+c.value+"天"):c.type==="double"?"额度×2":"-")+"</td><td class=mono>"+esc(c.used_by||"-")+"</td><td class=note>"+ts(c.used_at||c.created_at)+"</td><td>"+(c.seen===1?"<span class=ok>已弹窗展示</span>":"<span class=warn>待展示</span>")+"</td></tr>"});' +
     'document.getElementById("fclist").innerHTML=x.j.cards.length?(h+"</table>"):"<p class=note>暂无福利发放记录——上面发放后会出现在这里</p>";' +
     '});' +
     'api("/api/admin/keys").then(function(x){if(x.s!==200)return;var ks=x.j.keys||[],sel=document.getElementById("wkey"),cur=sel.value;' +
@@ -823,7 +827,7 @@ function pageAdmin() {
     'document.getElementById("fgen").addEventListener("click",function(){' +
     'var key=document.getElementById("wkey").value,type=document.getElementById("ftype").value,value=parseInt(document.getElementById("fvalue").value,10)||0;' +
     'if(!key){alert("请先选择要发放福利的 Key");return}' +
-    'var tip=type==="reset"?"确认给该 Key 发放【重置卡】：已用额度归零并重新开始 30 天周期？":type==="double"?"确认给该 Key 发放【双倍额度】：额度上限翻倍（×2）？":"确认给该 Key 发放【加量额度】：额度上限 +"+value+"AP？";' +
+    'var tip=type==="reset"?"确认给该 Key 发放【重置卡】：已用额度归零并重新开始 30 天周期？":type==="double"?"确认给该 Key 发放【双倍额度】：额度上限翻倍（×2）？":type==="extend"?"确认给该 Key 发放【延期卡】：下次额度刷新时间顺延 +"+value+" 天？":"确认给该 Key 发放【加量额度】：额度上限 +"+value+"AP？";' +
     'if(!confirm(tip))return;' +
     'api("/api/admin/cards",{method:"POST",body:{key:key,type:type,value:value}}).then(function(x){' +
     'if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"发放失败");return}' +
@@ -1488,27 +1492,43 @@ async function handleAdmin(request, env, path) {
         value = parseInt(body.value, 10) || 0;
         if (value < 1 || value > 100000) return errR(400, '加量面值须为 1~100000 AP 的整数');
       }
+      if (type === 'extend') {
+        value = parseInt(body.value, 10) || 0;
+        if (value < 1 || value > 3650) return errR(400, '延期天数须为 1~3650 的整数');
+        if ((PLANS[krow.plan] || {}).once) {
+          return errR(400, '该 Key 为一次性额度套餐（无刷新周期），不能使用延期卡');
+        }
+      }
       const now = Date.now();
       if (type === 'reset') {
         await env.DB.prepare('UPDATE keys SET used=0, period_start=? WHERE key=?').bind(now, key).run();
       } else if (type === 'double') {
         await env.DB.prepare('UPDATE keys SET quota_month = quota_month * 2 WHERE key=?').bind(key).run();
-      } else {
+      } else if (type === 'bonus') {
         await env.DB.prepare('UPDATE keys SET quota_month = quota_month + ? WHERE key=?').bind(value * AP, key).run();
+      } else if (type === 'extend') {
+        /* 延期：从当前刷新时间（若已过期则从现在）起顺延 value 天 → period_start = 新刷新时间 - 30 天 */
+        const curEnd = (krow.period_start || now) + PERIOD_MS;
+        const newEnd = Math.max(curEnd, now) + value * 24 * 3600 * 1000;
+        await env.DB.prepare('UPDATE keys SET period_start=? WHERE key=?').bind(newEnd - PERIOD_MS, key).run();
       }
       const code = genCardCode();
       await env.DB.prepare(
         'INSERT INTO cards (code, type, value, used, created_at, used_at, used_by, seen) VALUES (?,?,?,1,?,?,?,0)'
       ).bind(code, type, value, now, now, key).run();
       const fresh = await env.DB.prepare('SELECT * FROM keys WHERE key=?').bind(key).first();
+      const oncePlan = !!(PLANS[krow.plan] || {}).once;
       const msg = type === 'reset'
         ? '已发放【重置卡】：该 Key 已用额度归零，30 天周期重新开始'
         : type === 'double'
           ? '已发放【双倍额度】：该 Key 额度上限已翻倍（×2）'
-          : '已发放【加量额度】：该 Key 额度上限 +' + value + 'AP';
+          : type === 'extend'
+            ? '已发放【延期卡】：该 Key 的额度刷新时间顺延 +' + value + ' 天'
+            : '已发放【加量额度】：该 Key 额度上限 +' + value + 'AP';
       return R(200, {
         ok: true, id: code, type, type_name: CARD_TYPES[type].name, key, message: msg,
-        quota_ap: Math.round(fresh.quota_month / AP), used: fresh.used, created_at: now,
+        quota_ap: Math.round(fresh.quota_month / AP), used: fresh.used,
+        resets_at: oncePlan ? null : fresh.period_start + PERIOD_MS, created_at: now,
       });
     }
   }

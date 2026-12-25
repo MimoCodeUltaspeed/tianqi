@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS keys (
 );
 
 -- 福利发放记录（管理后台按 Key 直接发放生效；客户端首页横幅/弹窗展示）
--- type：reset 重置卡 / double 双倍额度 / bonus 加量额度（value 单位 AP，quota_month += value * 100000）
+-- type：reset 重置卡 / double 双倍额度 / bonus 加量额度（value 单位 AP）
+--       extend 延期卡（value 单位天：下次刷新时间顺延，period_start 对应后移）
 -- seen：0=客户端尚未弹窗展示，1=已展示（客户端 POST /api/grants/ack 标记）
 CREATE TABLE IF NOT EXISTS cards (
   code       TEXT PRIMARY KEY,  -- GRT-XXXXX-XXXXX-XXXXX（记录编号）
