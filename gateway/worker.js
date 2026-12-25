@@ -22,7 +22,8 @@
  *   POST /v1/chat/completions OpenAI 兼容 · 对话（流式 + 非流式）
  *   /api/admin/*              管理 API（请求头 X-Admin-Key）
  *   POST /api/admin/reset-all 一键重置全部 Key 额度（送福利）
- *   GET|POST /api/admin/cards 福利卡：列表 / 生成
+ *   POST /api/admin/grant-all 全员福利：一键给全部 Key 发 双倍 / 加量 / 延期
+ *   GET|POST /api/admin/cards 福利发放：列表 / 按 Key 发放
  */
 
 const AP = 100000; // 1 AP = 10 万 tokens（对齐真实模型成本：零售约 ¥3~4.5/百万 tokens）
@@ -734,6 +735,18 @@ function pageAdmin() {
     '<p class="note" id="wreset">加载中…</p>' +
     '<button class="btn btn-s" id="rallbtn" style="margin-top:10px;padding:.7em 1.8em;background:#3DDC97;color:#06231a;border:none">🎁 一键重置全部 Key 额度</button>' +
     '<p class="note" style="margin-top:8px">把全部 API Key 的已用额度归零，并重新开始 30 天周期（一次性套餐只归零）——送福利用；点击后二次确认，立即生效、不可撤销。</p>' +
+    '<h2 class="st" style="margin-top:22px">全员福利（一键发放给全部 Key · 所有客户端弹窗展示）</h2>' +
+    '<div class="grid3">' +
+    '<div><label>全员福利类型</label><select id="btype">' +
+    '<option value="double">全员双倍（所有 Key 额度上限 ×2）</option>' +
+    '<option value="bonus">全员加量（所有 Key 上限 +N AP）</option>' +
+    '<option value="extend">全员延期（所有 Key 刷新顺延 +N 天）</option>' +
+    '</select></div>' +
+    '<div><label>面值（加量=AP / 延期=天）</label><input id="bvalue" type="number" value="50" min="1" max="100000"></div>' +
+    '<div><label>&nbsp;</label><button class="btn btn-s" id="ballbtn" style="width:100%;padding:.7em 0">🎉 全员发放</button></div>' +
+    '</div>' +
+    '<p class="note" id="wbulk" style="margin-top:8px">加载中…</p>' +
+    '<div id="bout" style="margin-top:8px"></div>' +
     '<h2 class="st" style="margin-top:22px">发放福利（按 Key 直接生效 · 客户端首页横幅/弹窗展示）</h2>' +
     '<div class="grid3">' +
     '<div><label>发放给哪个 Key</label><select id="wkey"><option value="">（加载 Key 列表中…）</option></select></div>' +
@@ -807,8 +820,9 @@ function pageAdmin() {
     '}' +
     'var CTN={reset:"重置卡",double:"双倍额度",bonus:"加量额度",extend:"延期卡"};' +
     'function loadWelfare(){api("/api/admin/cards").then(function(x){' +
-    'if(x.s!==200)return;var r=x.j.reset;' +
+    'if(x.s!==200)return;var r=x.j.reset,b=x.j.bulk;' +
     'document.getElementById("wreset").innerHTML=r?("上次全量重置："+ts(r.at)+" · 共 "+r.count+" 个 Key"):"尚未执行过全量重置";' +
+    'document.getElementById("wbulk").innerHTML=b?("上次全员福利："+esc(CTN[b.type]||b.type)+(b.type==="double"?"":" +"+b.value+(b.type==="bonus"?"AP":"天"))+" · "+b.affected+" 个 Key"+(b.skipped?("（跳过 "+b.skipped+" 个一次性套餐）"):"")+" · "+ts(b.at)):"尚未执行过全员福利";' +
     'var h="<table><tr><th>编号</th><th>类型</th><th>面值</th><th>发放给 Key</th><th>生效时间</th><th>客户端展示</th></tr>";' +
     'x.j.cards.forEach(function(c){h+="<tr><td class=mono>"+esc(c.code)+"</td><td>"+esc(CTN[c.type]||c.type)+"</td><td>"+(c.type==="bonus"?("+"+c.value+"AP"):c.type==="extend"?("+"+c.value+"天"):c.type==="double"?"额度×2":"-")+"</td><td class=mono>"+esc(c.used_by||"-")+"</td><td class=note>"+ts(c.used_at||c.created_at)+"</td><td>"+(c.seen===1?"<span class=ok>已弹窗展示</span>":"<span class=warn>待展示</span>")+"</td></tr>"});' +
     'document.getElementById("fclist").innerHTML=x.j.cards.length?(h+"</table>"):"<p class=note>暂无福利发放记录——上面发放后会出现在这里</p>";' +
@@ -823,6 +837,16 @@ function pageAdmin() {
     'api("/api/admin/reset-all",{method:"POST",body:{}}).then(function(x){' +
     'if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"重置失败");return}' +
     'alert("已重置 "+x.j.keys_reset+" 个 Key 的额度 ✓");loadWelfare();loadKeys();' +
+    '});});' +
+    'document.getElementById("ballbtn").addEventListener("click",function(){' +
+    'var type=document.getElementById("btype").value,value=parseInt(document.getElementById("bvalue").value,10)||0;' +
+    'var tip=type==="double"?"确认给【全部 Key】发放【双倍额度】：每个 Key 额度上限 ×2？":type==="extend"?"确认给【全部 Key】发放【延期卡】：刷新时间顺延 +"+value+" 天（一次性套餐跳过）？":"确认给【全部 Key】发放【加量额度】：每个 Key 额度上限 +"+value+"AP？";' +
+    'if(!confirm(tip))return;' +
+    'if(!confirm("再确认一次：对全部 Key 立即生效并弹窗通知，不可撤销！"))return;' +
+    'api("/api/admin/grant-all",{method:"POST",body:{type:type,value:value}}).then(function(x){' +
+    'if(x.s!==200){alert(x.j&&x.j.error?x.j.error.message:"全员发放失败");return}' +
+    'document.getElementById("bout").innerHTML="<p class=ok>✓ "+esc(x.j.message)+"——各客户端下次启动/轮询即弹窗展示</p>";' +
+    'loadWelfare();loadKeys();' +
     '});});' +
     'document.getElementById("fgen").addEventListener("click",function(){' +
     'var key=document.getElementById("wkey").value,type=document.getElementById("ftype").value,value=parseInt(document.getElementById("fvalue").value,10)||0;' +
@@ -1464,6 +1488,62 @@ async function handleAdmin(request, env, path) {
     return R(200, { ok: true, at: now, keys_reset: count });
   }
 
+  /* 全员福利：一键给全部 Key 发 双倍额度 / 加量额度 / 延期卡
+   * 每个 Key 逐个生效并写入一条福利记录（seen=0）→ 各客户端启动/轮询时弹窗 + 横幅；
+   * 延期卡对一次性套餐（无刷新周期）自动跳过。D1 batch 上限 100 条语句 → 分批执行 */
+  if (path === '/api/admin/grant-all' && request.method === 'POST') {
+    let body;
+    try { body = await request.json(); } catch { return errR(400, '请求体不是合法 JSON'); }
+    const type = String(body.type || '');
+    if (!['double', 'bonus', 'extend'].includes(type)) {
+      return errR(400, '全员福利类型可选：double（双倍额度）/ bonus（加量额度）/ extend（延期卡）');
+    }
+    let value = 0;
+    if (type === 'bonus') {
+      value = parseInt(body.value, 10) || 0;
+      if (value < 1 || value > 100000) return errR(400, '加量面值须为 1~100000 AP 的整数');
+    }
+    if (type === 'extend') {
+      value = parseInt(body.value, 10) || 0;
+      if (value < 1 || value > 3650) return errR(400, '延期天数须为 1~3650 的整数');
+    }
+    const rows = (await env.DB.prepare('SELECT key, plan, period_start FROM keys').all()).results || [];
+    const now = Date.now();
+    const stmts = [];
+    let affected = 0, skipped = 0;
+    for (const r of rows) {
+      const oncePlan = !!(PLANS[r.plan] || {}).once;
+      if (type === 'extend') {
+        if (oncePlan) { skipped++; continue; }
+        const curEnd = (r.period_start || now) + PERIOD_MS;
+        const newEnd = Math.max(curEnd, now) + value * 24 * 3600 * 1000;
+        stmts.push(env.DB.prepare('UPDATE keys SET period_start=? WHERE key=?').bind(newEnd - PERIOD_MS, r.key));
+      } else if (type === 'double') {
+        stmts.push(env.DB.prepare('UPDATE keys SET quota_month = quota_month * 2 WHERE key=?').bind(r.key));
+      } else {
+        stmts.push(env.DB.prepare('UPDATE keys SET quota_month = quota_month + ? WHERE key=?').bind(value * AP, r.key));
+      }
+      stmts.push(env.DB.prepare(
+        'INSERT INTO cards (code, type, value, used, created_at, used_at, used_by, seen) VALUES (?,?,?,1,?,?,?,0)'
+      ).bind(genCardCode(), type, value, now, now, r.key));
+      affected++;
+    }
+    for (let i = 0; i < stmts.length; i += 80) {
+      await env.DB.batch(stmts.slice(i, i + 80));
+    }
+    const msg = type === 'double'
+      ? '已为全员发放【双倍额度】：' + affected + ' 个 Key 额度上限翻倍（×2）'
+      : type === 'bonus'
+        ? '已为全员发放【加量额度】：' + affected + ' 个 Key 额度上限 +' + value + 'AP'
+        : '已为全员发放【延期卡】：' + affected + ' 个 Key 刷新时间顺延 +' + value + ' 天'
+          + (skipped ? '（跳过 ' + skipped + ' 个一次性套餐）' : '');
+    const last = JSON.stringify({ at: now, type, value, affected, skipped });
+    await env.DB.prepare(
+      "INSERT INTO meta (k, v) VALUES ('welfare_bulk_last', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v"
+    ).bind(last).run();
+    return R(200, { ok: true, type, value, affected, skipped, message: msg, at: now });
+  }
+
   /* 福利发放：列表（含客户端展示状态）+ 按 Key 直接发放（重置卡 / 双倍额度 / 加量额度）
    * 发放即生效，同时写入 cards 记录（seen=0），客户端启动/轮询 /api/grants 时弹窗展示 */
   if (path === '/api/admin/cards') {
@@ -1471,12 +1551,14 @@ async function handleAdmin(request, env, path) {
       const rows = (await env.DB.prepare(
         'SELECT code, type, value, used, created_at, used_at, used_by, seen, seen_at FROM cards ORDER BY created_at DESC LIMIT 200'
       ).all()).results;
-      let reset = null;
+      let reset = null, bulk = null;
       try {
         const rr = await env.DB.prepare("SELECT v FROM meta WHERE k='welfare_reset'").first();
         if (rr) reset = JSON.parse(rr.v);
+        const br = await env.DB.prepare("SELECT v FROM meta WHERE k='welfare_bulk_last'").first();
+        if (br) bulk = JSON.parse(br.v);
       } catch {}
-      return R(200, { cards: rows, reset, types: CARD_TYPES });
+      return R(200, { cards: rows, reset, bulk, types: CARD_TYPES });
     }
     if (request.method === 'POST') {
       let body;
