@@ -1,0 +1,22 @@
+# 天启 API 网关 · Docker 自托管版
+# 用法：docker compose up -d --build
+#   管理后台：http://localhost:8787/admin（首次访问设置管理密钥）
+#   接口地址：http://localhost:8787/v1（OpenAI 兼容）
+services:
+  tianqi-gw:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: tianqi-gw:local
+    container_name: tianqi-gw
+    ports:
+      - "8787:8787"
+    environment:
+      DB_PATH: /data/tianqi.sqlite
+      PORT: "8787"
+    volumes:
+      - tianqi-gw-data:/data
+    restart: unless-stopped
+
+volumes:
+  tianqi-gw-data:

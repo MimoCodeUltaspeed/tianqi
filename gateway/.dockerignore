@@ -1,0 +1,6 @@
+.wrangler
+node_modules
+docker/README.md
+DEPLOY.md
+*.md
+*.sql
