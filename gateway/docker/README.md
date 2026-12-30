@@ -3,12 +3,15 @@
 把 Cloudflare Worker 网关（`worker.js`）放进一个 Node 24 容器里跑：
 **D1 → 本地 SQLite（`node:sqlite`，零 npm 依赖）**，数据落在 Docker volume 里，不依赖 Cloudflare。
 
-## 启动
+## 启动（V2.1 配套，镜像 `tianqi-gw:2.1`）
 
 ```bash
 cd gateway
 docker compose up -d --build
+# 或一键脚本：bash docker/install.sh
 ```
+
+镜像自带 `HEALTHCHECK`（每 30s 探测 `http://127.0.0.1:8787/`），`docker compose ps` 可看到 healthy 状态。
 
 - 管理后台：http://localhost:8787/admin （首次访问设置管理密钥；渠道 / 收款码 / 订单 / 福利中心都在这里）
 - OpenAI 兼容接口：`http://localhost:8787/v1`（`/v1/models`、`/v1/chat/completions`）
