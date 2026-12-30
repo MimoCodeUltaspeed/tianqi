@@ -11,14 +11,18 @@
  *          WORKER_PATH（默认 ./worker.mjs，Docker 构建时由 worker.js 复制而来）
  */
 import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import path from 'node:path';
 
 const PORT = parseInt(process.env.PORT || '8787', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_PATH = process.env.DB_PATH || '/data/tianqi.sqlite';
-const WORKER_PATH = process.env.WORKER_PATH || path.join(process.cwd(), 'worker.mjs');
+const WORKER_PATH = process.env.WORKER_PATH || '';
+const WORKER_DATA = process.env.WORKER_DATA || '';
 
 /* ── D1 兼容适配层（node:sqlite） ── */
 function norm(v) {
@@ -72,6 +76,7 @@ class D1Statement {
 
 class D1Database {
   constructor(file) {
+    try { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); } catch {}
     this.db = new DatabaseSync(file);
     try { this.db.exec('PRAGMA journal_mode=WAL;'); } catch {}
     try { this.db.exec('PRAGMA busy_timeout=5000;'); } catch {}
@@ -95,8 +100,30 @@ class D1Database {
   }
 }
 
-/* ── 加载 Worker ── */
-const worker = (await import(pathToFileURL(path.resolve(WORKER_PATH)).href)).default;
+/* ── 加载 Worker ──
+ * 两种来源：
+ *   1) 明文 ES 模块 worker.mjs（开发/自用：WORKER_PATH 或 ./worker.mjs）
+ *   2) 去源码化数据文件 worker.dat（转发版：gzip+base64 的 ESM，启动时解码到临时文件
+ *      导入后立即删除；WORKER_DATA 或当前目录自动发现）
+ */
+async function loadWorker() {
+  const autoData = path.join(process.cwd(), 'worker.dat');
+  const dataFile = WORKER_DATA || (!WORKER_PATH && fs.existsSync(autoData) ? autoData : '');
+  if (dataFile) {
+    const js = zlib.gunzipSync(Buffer.from(fs.readFileSync(dataFile, 'utf8').trim(), 'base64')).toString('utf8');
+    const tmp = path.join(os.tmpdir(), `tq-worker-${process.pid}-${Date.now()}.mjs`);
+    fs.writeFileSync(tmp, js, { mode: 0o600 });
+    try {
+      return (await import(pathToFileURL(tmp).href)).default;
+    } finally {
+      try { fs.unlinkSync(tmp); } catch {}
+    }
+  }
+  const wp = WORKER_PATH || path.join(process.cwd(), 'worker.mjs');
+  return (await import(pathToFileURL(path.resolve(wp)).href)).default;
+}
+
+const worker = await loadWorker();
 const env = { DB: new D1Database(DB_PATH) };
 
 /* ── HTTP → Web Request / Response 桥 ── */
