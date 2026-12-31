@@ -154,6 +154,11 @@ function planTiers(planId) {
   return PLAN_TIERS[planId] || ['standard', 'priority', 'flagship'];
 }
 
+/* 备注含 x1only 标记的 Key：只能调用 ×1 免费模型（与星耀活动同一口径，但保留原套餐/额度周期） */
+function isX1OnlyKey(row) {
+  return /\bx1only\b/i.test(String((row && row.note) || ''));
+}
+
 /* ---------- X1 · 天启旗舰专线（新体系，独立于 V 系列） ----------
  * 主打极致性能 / 超高速 / 高并发 / 高思考；仅旗舰通道（星河及以上）可用。
  * 网关别名路由：对外模型名 X1，转发上游时换成底座模型名；倍率 = 原模型 ×1.2 */
@@ -1116,13 +1121,15 @@ async function apiModels(env, request) {
   /* 带 Key 请求按套餐过滤通道；无 Key（文档页预览）返回全部模型 */
   let tiers = null;
   let xingyaoOnly = false;
+  let x1Only = false;
   const auth = (request && request.headers.get('authorization')) || '';
   const authKey = auth.replace(/^Bearer\s+/i, '').trim();
   if (authKey) {
-    const krow = await env.DB.prepare('SELECT plan FROM keys WHERE key=?').bind(authKey).first();
+    const krow = await env.DB.prepare('SELECT plan, note FROM keys WHERE key=?').bind(authKey).first();
     if (!krow) return errR(401, 'API Key 无效', 'auth_error');
     tiers = planTiers(krow.plan);
     xingyaoOnly = !!(PLANS[krow.plan] || {}).once;
+    x1Only = xingyaoOnly || isX1OnlyKey(krow);
   }
   const map = new Map();
   for (const c of chans) {
@@ -1137,8 +1144,8 @@ async function apiModels(env, request) {
   if ((!tiers || tiers.includes(X1_MODEL.tier)) && !list.some(([id]) => id === X1_MODEL.id)) {
     list.push([X1_MODEL.id, X1_MODEL.tier]);
   }
-  /* 星耀计划 Key：仅列出 ×1 免费模型（与聊天门禁同一口径） */
-  if (xingyaoOnly) list = list.filter(([id, tier]) => apMult(id, tier) === 1);
+  /* 星耀计划 / x1only 标记 Key：仅列出 ×1 免费模型（与聊天门禁同一口径） */
+  if (x1Only) list = list.filter(([id, tier]) => apMult(id, tier) === 1);
   return R(200, {
     object: 'list',
     data: list.map(([id, tier]) => ({
@@ -1215,9 +1222,13 @@ async function apiChat(request, env, ctx) {
   const channel = picked.channel;
   const model = body.model || (() => { try { return JSON.parse(channel.models)[0]; } catch { return 'gpt-3.5-turbo'; } })();
 
-  /* 星耀计划门禁：一次性赠送额度仅限 ×1 免费模型（上游成本为 0） */
-  if (planDef.once && apMult(model, channel.tier) !== 1) {
-    return errR(403, '星耀计划仅限 ×1 免费模型，' + model + ' 为 ×' + apMult(model, channel.tier) + ' 模型；升级套餐即可解锁全部 58 模型', 'plan_model_locked');
+  /* 星耀计划 / x1only 标记 Key 门禁：仅限 ×1 免费模型（上游成本为 0） */
+  const x1Only = isX1OnlyKey(row);
+  if ((planDef.once || x1Only) && apMult(model, channel.tier) !== 1) {
+    const lockedMsg = planDef.once
+      ? '星耀计划仅限 ×1 免费模型，' + model + ' 为 ×' + apMult(model, channel.tier) + ' 模型；升级套餐即可解锁全部 58 模型'
+      : '该 Key 仅限 ×1 免费模型，' + model + ' 为 ×' + apMult(model, channel.tier) + ' 模型，请选择 ×1 免费模型';
+    return errR(403, lockedMsg, 'plan_model_locked');
   }
 
   if (row.used >= row.quota_month) {
