@@ -1,0 +1,29 @@
+# 天启 V2.1 · Docker 镜像版
+# 用法：
+#   1) 复制 .env.example 为 .env 并填写 TIANQI_API_KEY（或直接 export 环境变量）
+#      没有 Key 可到 https://tianqi-agent.com/register 一键免费领取
+#   2) docker compose up -d --build      （或运行 docker/install.sh / docker/install.ps1）
+#   3) 浏览器打开 http://localhost:8765/   （网页聊天网关）
+#      终端版：docker compose run --rm tianqi code --workdir /workspace
+services:
+  tianqi:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: tianqi:2.1
+    container_name: tianqi
+    ports:
+      - "8765:8765"
+    environment:
+      TIANQI_API_KEY: "${TIANQI_API_KEY:-}"
+      TIANQI_BASE_URL: "${TIANQI_BASE_URL:-https://api.tianqi-agent.com/v1}"
+      TIANQI_MODEL: "${TIANQI_MODEL:-GLM-4.7-Flash}"
+      TIANQI_HOST: "0.0.0.0"
+      TIANQI_PORT: "8765"
+    volumes:
+      - tianqi-data:/root/.tianqi
+      - ./workspace:/workspace
+    restart: unless-stopped
+
+volumes:
+  tianqi-data:

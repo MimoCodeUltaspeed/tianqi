@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tianqi"
+version = "2.1.0"
+description = "天启 V2.1 — 工作台形态 + 自主智能体 + Docker 镜像版（文件树/多会话并行/待办与定时计划/深度研究/Agent 循环）"
+requires-python = ">=3.10"
+
+[project.scripts]
+tianqi = "agent.cli:main"
+tianqi-code = "agent.code:main"
+
+[tool.setuptools]
+packages = ["agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

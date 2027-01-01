@@ -102,6 +102,63 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .btn-lg { padding: 0.95em 2.2em; font-size: 1.02rem; }
 .btn-block { width: 100%; padding: 0.85em 1em; font-size: 0.98rem; }
 
+/* ---------- GitHub Star 按钮 ---------- */
+.star-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0.5em 1.05em;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: all 0.25s ease;
+}
+.star-btn svg { width: 15px; height: 15px; color: #ffd76a; flex: none; }
+.star-btn .star-count,
+.hero-star .star-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05em 0.5em;
+  border-radius: 999px;
+  background: rgba(255, 215, 106, 0.14);
+  color: #ffe08a;
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+}
+.star-btn .star-count[hidden],
+.hero-star .star-count[hidden] { display: none; }
+.star-btn:hover {
+  border-color: rgba(255, 215, 106, 0.55);
+  background: rgba(255, 215, 106, 0.1);
+  color: #ffe08a;
+  transform: translateY(-2px);
+}
+.hero-star {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 0.38em 1.05em;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-2);
+  font-size: 0.88rem;
+  transition: all 0.25s ease;
+}
+.hero-star svg { width: 15px; height: 15px; color: #ffd76a; flex: none; }
+.hero-star:hover {
+  color: #ffe08a;
+  border-color: rgba(255, 215, 106, 0.5);
+  background: rgba(255, 215, 106, 0.08);
+  transform: translateY(-2px);
+}
+
 /* ---------- 导航 ---------- */
 .navbar {
   position: fixed;

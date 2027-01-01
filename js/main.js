@@ -255,4 +255,23 @@
       });
     });
   }
+
+  /* ================= GitHub Star 数（实时读取，失败则隐藏数字） ================= */
+  const starEls = document.querySelectorAll('[data-tq-stars]');
+  if (starEls.length) {
+    fetch('https://api.github.com/repos/MimoCodeUltaspeed/tianqi', {
+      headers: { Accept: 'application/vnd.github+json' }
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('github api ' + r.status))))
+      .then((data) => {
+        if (typeof data.stargazers_count !== 'number') return;
+        const n = data.stargazers_count;
+        const text = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n);
+        starEls.forEach((el) => {
+          el.textContent = text;
+          el.hidden = false;
+        });
+      })
+      .catch(() => {});
+  }
 })();
